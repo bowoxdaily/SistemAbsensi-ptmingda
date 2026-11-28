@@ -14,6 +14,9 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Intervention\Image\ImageManager;
+use Intervention\Image\Drivers\Gd\Driver;
 use App\Exports\KaryawanExport;
 use App\Exports\KaryawanTemplateExport;
 use App\Imports\KaryawanImport;
@@ -61,6 +64,7 @@ class KaryawanController extends Controller
         $positionId = $request->get('position_id');
         $status = $request->get('status');
         $workScheduleId = $request->get('work_schedule_id');
+        $profilePhoto = $request->get('profile_photo');
 
         $karyawans = Karyawans::with(['department', 'subDepartment', 'position', 'workSchedule'])
             ->when($search, function ($query, $search) {
@@ -84,6 +88,11 @@ class KaryawanController extends Controller
             })
             ->when($workScheduleId, function ($query, $workScheduleId) {
                 return $query->where('work_schedule_id', $workScheduleId);
+            })
+            ->when($profilePhoto === 'missing', function ($query) {
+                return $query->where(function ($photoQuery) {
+                    $photoQuery->whereNull('profile_photo')->orWhere('profile_photo', '');
+                });
             })
             ->orderBy('employee_code', 'asc')
             ->paginate($perPage);
@@ -551,6 +560,31 @@ class KaryawanController extends Controller
             'success' => true,
             'message' => 'Riwayat karir berhasil dihapus'
         ]);
+    }
+
+    public function updateProfilePhoto(Request $request, $id)
+    {
+        $request->validate([
+            'profile_photo' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:10240'],
+        ]);
+
+        $karyawan = Karyawans::findOrFail($id);
+        $file = $request->file('profile_photo');
+        $path = 'profile_photos/profile_' . $karyawan->id . '_' . uniqid() . '.webp';
+        $image = (new ImageManager(new Driver()))->read($file)->scale(width: 500, height: 500);
+
+        if (!Storage::disk('r2')->put($path, (string) $image->toWebp(quality: 85))) {
+            return response()->json(['success' => false, 'message' => 'Gagal menyimpan foto profil ke R2.'], 500);
+        }
+
+        $oldPhoto = $karyawan->profile_photo;
+        $karyawan->update(['profile_photo' => $path]);
+
+        if ($oldPhoto && !filter_var($oldPhoto, FILTER_VALIDATE_URL) && Storage::disk('r2')->exists($oldPhoto)) {
+            Storage::disk('r2')->delete($oldPhoto);
+        }
+
+        return response()->json(['success' => true, 'message' => 'Foto profil karyawan berhasil diperbarui.']);
     }
 
     /**

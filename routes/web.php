@@ -29,6 +29,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\ForgotPasswordController;
 use App\Http\Controllers\Auth\ResetPasswordController;
+use App\Http\Middleware\RequireEmployeeProfilePhoto;
 
 // Public SEO endpoints
 Route::get('/sitemap.xml', function () {
@@ -76,7 +77,7 @@ Route::post('/join-call/scan/{token}/checkin', [JoinCallScanController::class, '
 Route::get('/join-call/details/{token}', [JoinCallScanController::class, 'getDetails'])->name('join_call.details');
 
 // Protected Routes
-Route::middleware(['auth'])->group(function () {
+Route::middleware(['auth', RequireEmployeeProfilePhoto::class])->group(function () {
     // Dashboard (accessible by all authenticated users)
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
 

@@ -93,11 +93,6 @@ class AdminProfileController extends Controller
                 'profile_photo' => 'required|image|mimes:jpg,jpeg,png,webp|max:10240', // Max 10MB
             ]);
 
-            // Delete old photo if exists
-            if ($user->profile_photo && Storage::disk()->exists($user->profile_photo)) {
-                Storage::disk()->delete($user->profile_photo);
-            }
-
             // Process and store new photo
             $file = $request->file('profile_photo');
             $filename = 'admin_profile_' . $user->id . '_' . time() . '.webp';
@@ -115,15 +110,21 @@ class AdminProfileController extends Controller
             $path = 'profile_photos/' . $filename;
             $webpImage = $image->toWebp(quality: 85);
 
-            Storage::disk()->put($path, (string) $webpImage);
+            if (!Storage::disk('r2')->put($path, (string) $webpImage)) {
+                throw new \RuntimeException('Gagal menyimpan foto profil ke R2.');
+            }
 
+            $oldPhoto = $user->profile_photo;
             $user->update(['profile_photo' => $path]);
+            if ($oldPhoto && !filter_var($oldPhoto, FILTER_VALIDATE_URL) && Storage::disk('r2')->exists($oldPhoto)) {
+                Storage::disk('r2')->delete($oldPhoto);
+            }
 
             return response()->json([
                 'success' => true,
                 'message' => 'Foto profil berhasil diperbarui',
                 'data' => [
-                    'profile_photo' => Storage::url($path)
+                    'profile_photo' => Storage::disk('r2')->url($path)
                 ]
             ]);
         } catch (\Illuminate\Validation\ValidationException $e) {

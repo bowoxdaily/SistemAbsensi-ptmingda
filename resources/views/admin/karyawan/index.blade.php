@@ -312,6 +312,13 @@
                         </select>
                     </div>
                     <div class="col-md-2">
+                        <label for="filterProfilePhoto" class="form-label small mb-1">Foto Profil</label>
+                        <select class="form-select form-select-sm" id="filterProfilePhoto">
+                            <option value="">Semua Foto</option>
+                            <option value="missing">Belum Upload</option>
+                        </select>
+                    </div>
+                    <div class="col-md-2">
                         <label for="filterWorkSchedule" class="form-label small mb-1">Jam Kerja</label>
                         <select class="form-select form-select-sm" id="filterWorkSchedule">
                             <option value="">Semua Jam Kerja</option>
@@ -501,6 +508,19 @@
                                             name="nik" maxlength="20">
                                         <div class="invalid-feedback" id="nikError"></div>
                                     </div>
+                                </div>
+
+                                <div class="mb-3" id="employeePhotoSection" style="display: none;">
+                                    <label for="profile_photo" class="form-label small">Foto Profil Karyawan</label>
+                                    <div class="d-flex align-items-center gap-3">
+                                        <img id="employeePhotoPreview" src="" alt="Foto profil karyawan"
+                                            class="rounded-circle" style="width: 64px; height: 64px; object-fit: cover; display: none;">
+                                        <input type="file" class="form-control form-control-sm" id="profile_photo"
+                                            accept="image/jpeg,image/png,image/webp">
+                                        <button type="button" class="btn btn-sm btn-outline-primary" id="uploadEmployeePhotoBtn"
+                                            onclick="uploadEmployeePhoto()">Unggah</button>
+                                    </div>
+                                    <small class="text-muted">JPG, PNG, atau WebP; maksimal 10 MB.</small>
                                 </div>
 
                                 <div class="mb-2">
@@ -956,6 +976,14 @@
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
                 <div class="modal-body">
+                    <div class="d-flex align-items-center gap-3 mb-3">
+                        <img id="detailProfilePhoto" src="{{ asset('sneat-1.0.0/assets/img/avatars/1.png') }}" alt="Foto profil karyawan"
+                            class="rounded-circle" width="88" height="88" style="object-fit: cover;">
+                        <div>
+                            <h5 id="detailProfileName" class="mb-1"></h5>
+                            <span id="detailProfileCode" class="text-muted"></span>
+                        </div>
+                    </div>
                     <div class="row">
                         <!-- Column 1 -->
                         <div class="col-md-6">
@@ -1435,6 +1463,7 @@
             position_id: '',
             status: '',
             work_schedule_id: '',
+            profile_photo: '',
             search: ''
         };
         let perPage = 10;
@@ -1754,6 +1783,7 @@
         });
 
         function applyFilter() {
+            currentFilters.profile_photo = $('#filterProfilePhoto').val();
             currentFilters.department_id = $('#filterDepartment').val();
             currentFilters.sub_department_id = $('#filterSubDepartment').val();
             currentFilters.position_id = $('#filterPosition').val();
@@ -1771,6 +1801,7 @@
                 position_id: '',
                 status: '',
                 work_schedule_id: '',
+                profile_photo: '',
                 search: ''
             };
             $('#filterDepartment').val('');
@@ -1779,6 +1810,7 @@
             $('#filterPosition').val('');
             $('#filterStatus').val('');
             $('#filterWorkSchedule').val('');
+            $('#filterProfilePhoto').val('');
             $('#searchInput').val('');
             updateFilterBadges();
             loadKaryawans(1);
@@ -1847,6 +1879,11 @@
                 hasFilter = true;
             }
 
+            if (currentFilters.profile_photo === 'missing') {
+                container.append('<span class="badge bg-label-danger">Foto: Belum Upload</span>');
+                hasFilter = true;
+            }
+
             if (hasFilter) {
                 $('#activeFilters').removeClass('d-none');
             } else {
@@ -1874,6 +1911,9 @@
             }
             if (currentFilters.work_schedule_id) {
                 url += '&work_schedule_id=' + currentFilters.work_schedule_id;
+            }
+            if (currentFilters.profile_photo) {
+                url += '&profile_photo=' + encodeURIComponent(currentFilters.profile_photo);
             }
 
             $.ajax({
@@ -2141,6 +2181,8 @@
         }
 
         function openCreateModal() {
+            $('#employeePhotoSection').hide();
+            $('#profile_photo').val('');
             $('#modalTitle').text('Tambah Karyawan');
             $('#karyawanId').val('');
             $('#karyawanForm')[0].reset();
@@ -2240,6 +2282,9 @@
                     const k = response.data;
                     $('#modalTitle').text('Edit Karyawan');
                     $('#karyawanId').val(k.id);
+                    $('#employeePhotoSection').show();
+                    $('#profile_photo').val('');
+                    $('#employeePhotoPreview').attr('src', k.profile_photo_url || '').toggle(!!k.profile_photo_url);
                     $('#employee_code').val(k.employee_code);
                     $('#nik').val(k.nik);
                     $('#name').val(k.name);
@@ -2352,6 +2397,39 @@
                     $('.form-control, .form-select').removeClass('is-invalid');
                     $('.nav-tabs button:first').tab('show');
                     karyawanModal.show();
+                }
+            });
+        }
+
+        function uploadEmployeePhoto() {
+            const id = $('#karyawanId').val();
+            const file = $('#profile_photo')[0].files[0];
+            if (!id || !file) {
+                showAlert('Pilih foto profil terlebih dahulu.', 'warning');
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append('profile_photo', file);
+            $('#uploadEmployeePhotoBtn').prop('disabled', true);
+
+            $.ajax({
+                url: `/api/karyawan/${id}/profile-photo`,
+                method: 'POST',
+                data: formData,
+                processData: false,
+                contentType: false,
+                headers: { 'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content') },
+                success: function(response) {
+                    showAlert(response.message, 'success');
+                    $('#profile_photo').val('');
+                    editKaryawan(id);
+                },
+                error: function(xhr) {
+                    showAlert(xhr.responseJSON?.message || 'Gagal mengunggah foto profil.', 'danger');
+                },
+                complete: function() {
+                    $('#uploadEmployeePhotoBtn').prop('disabled', false);
                 }
             });
         }
@@ -2527,6 +2605,9 @@
                     const resignDateFormatted = formatDateToDisplay(k.tanggal_resign);
 
                     // Data Pribadi
+                    $('#detailProfileName').text(k.name || '-');
+                    $('#detailProfileCode').text(k.employee_code || '-');
+                    $('#detailProfilePhoto').attr('src', k.profile_photo_url || "{{ asset('sneat-1.0.0/assets/img/avatars/1.png') }}");
                     $('#detailEmployeeCode').text(k.employee_code);
                     $('#detailNik').text(k.nik || '-');
                     $('#detailName').text(k.name);

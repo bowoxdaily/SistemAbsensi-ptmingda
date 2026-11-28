@@ -141,6 +141,7 @@ Route::middleware(['web', 'auth'])->prefix('karyawan')->group(function () {
 Route::middleware(['web', 'auth', 'admin'])->prefix('karyawan')->group(function () {
     Route::post('/', [KaryawanController::class, 'store']);
     Route::put('/{id}', [KaryawanController::class, 'update']);
+    Route::post('/{id}/profile-photo', [KaryawanController::class, 'updateProfilePhoto']);
     Route::delete('/{id}', [KaryawanController::class, 'destroy']);
     Route::post('/parse-address', [KaryawanController::class, 'parseAddress']);
 });

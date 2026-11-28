@@ -67,6 +67,8 @@ class Karyawans extends Model
         'profile_photo'
     ];
 
+    protected $appends = ['profile_photo_url'];
+
     protected $casts = [
         'birth_date' => 'date',
         'join_date' => 'date',
@@ -81,6 +83,21 @@ class Karyawans extends Model
         'union_deduction' => 'decimal:2',
         'tanggungan_anak' => 'integer'
     ];
+
+    public function getProfilePhotoUrlAttribute(): ?string
+    {
+        $path = $this->profile_photo;
+
+        if (!$path) {
+            return null;
+        }
+
+        if (filter_var($path, FILTER_VALIDATE_URL)) {
+            return $path;
+        }
+
+        return \Illuminate\Support\Facades\Storage::disk('r2')->url(ltrim($path, '/'));
+    }
 
     public function department(): BelongsTo
     {

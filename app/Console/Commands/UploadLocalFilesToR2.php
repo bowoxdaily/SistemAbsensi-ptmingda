@@ -56,10 +56,12 @@ class UploadLocalFilesToR2 extends Command
                 $content  = $localDisk->get($file);
                 $mimeType = $localDisk->mimeType($file) ?: "application/octet-stream";
 
-                $r2Disk->put($file, $content, [
+                if (!$r2Disk->put($file, $content, [
                     "visibility"  => "public",
                     "ContentType" => $mimeType,
-                ]);
+                ])) {
+                    throw new \RuntimeException("R2 menolak file.");
+                }
 
                 $success++;
             } catch (\Throwable $e) {

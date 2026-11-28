@@ -134,11 +134,6 @@ class ProfileController extends Controller
             'profile_photo' => 'required|image|mimes:jpg,jpeg,png,webp|max:10240', // Max 10MB
         ]);
 
-        // Delete old photo if exists
-        if ($employee->profile_photo && Storage::disk()->exists($employee->profile_photo)) {
-            Storage::disk()->delete($employee->profile_photo);
-        }
-
         // Process and store new photo
         $file = $request->file('profile_photo');
         $filename = 'profile_' . $employee->id . '_' . time() . '.webp';
@@ -156,9 +151,15 @@ class ProfileController extends Controller
         $path = 'profile_photos/' . $filename;
         $webpImage = $image->toWebp(quality: 85);
 
-        Storage::disk()->put($path, (string) $webpImage);
+        if (!Storage::disk('r2')->put($path, (string) $webpImage)) {
+            abort(500, 'Gagal menyimpan foto profil ke R2.');
+        }
 
+        $oldPhoto = $employee->profile_photo;
         $employee->update(['profile_photo' => $path]);
+        if ($oldPhoto && !filter_var($oldPhoto, FILTER_VALIDATE_URL) && Storage::disk('r2')->exists($oldPhoto)) {
+            Storage::disk('r2')->delete($oldPhoto);
+        }
 
         // Return JSON for AJAX requests
         if ($request->expectsJson() || $request->ajax()) {

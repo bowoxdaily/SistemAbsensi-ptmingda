@@ -21,6 +21,10 @@
             </div>
         </div>
 
+        @if (session('warning'))
+            <div class="alert alert-warning" role="alert">{{ session('warning') }}</div>
+        @endif
+
         @if (isset($message) || !$employee)
             <!-- Error Message when employee data not found -->
             <div class="alert alert-warning alert-dismissible" role="alert">
