@@ -33,9 +33,13 @@ use App\Http\Middleware\RequireEmployeeProfilePhoto;
 
 // Public SEO endpoints
 Route::get('/sitemap.xml', function () {
-    return response()->view('sitemap', [
-        'url' => url('/'),
-    ])->header('Content-Type', 'application/xml; charset=UTF-8');
+    $url = htmlspecialchars(url('/'), ENT_XML1 | ENT_QUOTES, 'UTF-8');
+    $xml = '<?xml version="1.0" encoding="UTF-8"?>' . "\n"
+        . '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' . "\n"
+        . "    <url>\n        <loc>{$url}</loc>\n        <changefreq>monthly</changefreq>\n        <priority>1.0</priority>\n    </url>\n"
+        . '</urlset>';
+
+    return response($xml)->header('Content-Type', 'application/xml; charset=UTF-8');
 })->name('sitemap');
 
 // Landing page
