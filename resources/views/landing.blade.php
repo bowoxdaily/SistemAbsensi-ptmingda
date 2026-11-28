@@ -5,6 +5,34 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
     <title>{{ config('app.name', 'PT. Mingda International Footwear') }}</title>
     <meta name="description" content="PT. Mingda International Footwear — Perusahaan manufaktur alas kaki berkualitas internasional."/>
+    <link rel="canonical" href="{{ route('home') }}"/>
+    <meta property="og:type" content="website"/>
+    <meta property="og:locale" content="id_ID"/>
+    <meta property="og:site_name" content="{{ config('app.name', 'PT. Mingda International Footwear') }}"/>
+    <meta property="og:title" content="{{ config('app.name', 'PT. Mingda International Footwear') }}"/>
+    <meta property="og:description" content="PT. Mingda International Footwear — Perusahaan manufaktur alas kaki berkualitas internasional."/>
+    <meta property="og:url" content="{{ route('home') }}"/>
+    <meta name="twitter:card" content="summary"/>
+    <script type="application/ld+json">{!! json_encode([
+        '@context' => 'https://schema.org',
+        '@graph' => [
+            [
+                '@type' => 'Organization',
+                '@id' => route('home') . '#organization',
+                'name' => config('app.name', 'PT. Mingda International Footwear'),
+                'url' => route('home'),
+                'logo' => asset('sneat-1.0.0/assets/img/logo.png'),
+            ],
+            [
+                '@type' => 'WebSite',
+                '@id' => route('home') . '#website',
+                'url' => route('home'),
+                'name' => config('app.name', 'PT. Mingda International Footwear'),
+                'inLanguage' => 'id-ID',
+                'publisher' => ['@id' => route('home') . '#organization'],
+            ],
+        ],
+    ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) !!}</script>
     <link rel="icon" type="image/x-icon" href="{{ asset('sneat-1.0.0/assets/img/favicon/favicon.ico') }}"/>
     <link rel="preconnect" href="https://fonts.googleapis.com"/>
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>

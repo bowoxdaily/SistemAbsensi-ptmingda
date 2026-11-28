@@ -313,7 +313,7 @@
                     </li>
                     <li class="menu-item {{ request()->routeIs('admin.settings.email-logs*') ? 'active' : '' }}">
                         <a href="{{ route('admin.settings.email-logs') }}" class="menu-link">
-                            <div data-i18n="Log Mailgun">Log Mailgun</div>
+                            <div data-i18n="Log Brevo">Log Brevo</div>
                         </a>
                     </li>
                 </ul>

@@ -28,8 +28,7 @@ class EmailSmtpSetting extends Model
         'join_call_subject_template',
         'join_call_body_template',
         'is_active',
-        'mailgun_api_key',
-        'mailgun_domain',
+        'brevo_api_key',
     ];
 
     protected $casts = [
@@ -58,19 +57,16 @@ class EmailSmtpSetting extends Model
         }
     }
 
-    public function setMailgunApiKeyAttribute($value): void
+    public function setBrevoApiKeyAttribute($value): void
     {
-        if ($value === null || $value === '') {
-            $this->attributes['mailgun_api_key'] = null;
-            return;
-        }
-
-        $this->attributes['mailgun_api_key'] = Crypt::encryptString((string) $value);
+        $this->attributes['brevo_api_key'] = $value === null || $value === ''
+            ? null
+            : Crypt::encryptString((string) $value);
     }
 
-    public function getMailgunApiKeyDecrypted(): ?string
+    public function getBrevoApiKeyDecrypted(): ?string
     {
-        $value = $this->attributes['mailgun_api_key'] ?? null;
+        $value = $this->attributes['brevo_api_key'] ?? null;
 
         if (empty($value)) {
             return null;

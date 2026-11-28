@@ -19,7 +19,7 @@ use App\Http\Controllers\Admin\EmployeeCalendarController;
 use App\Http\Controllers\Admin\RekapitulasiController;
 use App\Http\Controllers\Admin\WarningLetterController;
 use App\Http\Controllers\Admin\EmailSmtpSettingController;
-use App\Http\Controllers\Admin\MailgunLogController;
+use App\Http\Controllers\Admin\BrevoLogController;
 use App\Http\Controllers\Admin\LandingGalleryController;
 use App\Models\LandingGallery;
 use App\Http\Controllers\InterviewScanController;
@@ -30,10 +30,23 @@ use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\ForgotPasswordController;
 use App\Http\Controllers\Auth\ResetPasswordController;
 
+// Public SEO endpoints
+Route::get('/sitemap.xml', function () {
+    return response()->view('sitemap', [
+        'url' => url('/'),
+    ])->header('Content-Type', 'application/xml; charset=UTF-8');
+})->name('sitemap');
+
 // Landing page
 Route::get('/', function () {
     $galleries = LandingGallery::active()->ordered()->get();
     return view('landing', compact('galleries'));
+})->name('home');
+
+// Disallow indexing of authentication and internal portal pages.
+Route::get('/robots.txt', function () {
+    return response("User-agent: *\nAllow: /\nDisallow: /login\nDisallow: /admin/\nDisallow: /employee/\nSitemap: " . route('sitemap') . "\n", 200)
+        ->header('Content-Type', 'text/plain; charset=UTF-8');
 });
 
 // Authentication Routes (with rate limiting to prevent brute force)
@@ -113,8 +126,8 @@ Route::middleware(['auth'])->group(function () {
         // Email SMTP Settings (View only - API handles POST)
         Route::get('/admin/settings/email-smtp', [EmailSmtpSettingController::class, 'index'])->name('admin.settings.email-smtp');
 
-        // Mailgun Log Viewer
-        Route::get('/admin/settings/email-logs', [MailgunLogController::class, 'index'])->name('admin.settings.email-logs');
+        // Brevo Email Log Viewer
+        Route::get('/admin/settings/email-logs', [BrevoLogController::class, 'index'])->name('admin.settings.email-logs');
 
         // Leave Management (View only - API handles POST/DELETE)
         Route::get('/admin/leave', [\App\Http\Controllers\Admin\LeaveController::class, 'index'])->name('admin.leave.index');

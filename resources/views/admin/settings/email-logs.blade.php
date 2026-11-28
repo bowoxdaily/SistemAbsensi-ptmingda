@@ -1,76 +1,37 @@
 @extends('layouts.app')
 
-@section('title', 'Log Email Mailgun')
+@section('title', 'Log Email Brevo')
 
 @section('content')
 <div class="container-xxl flex-grow-1 container-p-y">
     <h4 class="fw-bold py-3 mb-4">
-        <span class="text-muted fw-light">Pengaturan /</span> Log Email Mailgun
+        <span class="text-muted fw-light">Pengaturan /</span> Log Email Brevo
     </h4>
 
     @if(isset($storageReady) && !$storageReady)
-        <div class="alert alert-warning">
-            Kolom <strong>mailgun_api_key</strong> belum tersedia. Jalankan <code>php artisan migrate</code> terlebih dahulu.
-        </div>
+        <div class="alert alert-warning">Kolom <strong>brevo_api_key</strong> belum tersedia. Jalankan <code>php artisan migrate</code>.</div>
     @endif
 
-    {{-- ── Konfigurasi Mailgun API ─────────────────────────────────────── --}}
     <div class="card mb-4">
         <div class="card-header d-flex justify-content-between align-items-center">
-            <h5 class="mb-0">Konfigurasi Mailgun API</h5>
-            <a href="/admin/settings/email-smtp" class="btn btn-sm btn-outline-secondary">
-                <i class="bx bx-cog me-1"></i>Pengaturan SMTP
-            </a>
+            <h5 class="mb-0">Konfigurasi Brevo API</h5>
+            <a href="/admin/settings/email-smtp" class="btn btn-sm btn-outline-secondary"><i class="bx bx-cog me-1"></i>Pengaturan SMTP</a>
         </div>
         <div class="card-body">
-            <div class="alert alert-info mb-3">
-                <strong>Catatan:</strong> Masukkan <strong>Mailgun Private API Key</strong> (bukan SMTP password) dan <strong>Sending Domain</strong> Anda.
-                API Key tersedia di <a href="https://app.mailgun.com/settings/api_security" target="_blank" rel="noopener">Mailgun → Settings → API Keys</a>.
-            </div>
-
-            <div class="row g-4">
-                @foreach(['notifications' => 'Notifikasi', 'interview' => 'Interview'] as $ctx => $label)
-                <div class="col-12 col-md-6">
-                    <div class="card border @if($configs[$ctx]['has_api_key'] ?? false) border-success @else border-secondary @endif">
-                        <div class="card-header d-flex justify-content-between align-items-center py-2">
-                            <span class="fw-semibold">{{ $label }}</span>
-                            <span class="badge @if($configs[$ctx]['has_api_key'] ?? false) bg-success @else bg-secondary @endif" id="badge-config-{{ $ctx }}">
-                                @if($configs[$ctx]['has_api_key'] ?? false) Terkonfigurasi @else Belum diatur @endif
-                            </span>
-                        </div>
-                        <div class="card-body">
-                            <form class="mailgun-config-form" data-context="{{ $ctx }}">
-                                @csrf
-                                <div class="mb-3">
-                                    <label class="form-label">Mailgun Domain</label>
-                                    <input type="text" class="form-control" name="mailgun_domain"
-                                        value="{{ $configs[$ctx]['domain'] ?? '' }}"
-                                        placeholder="mail.yourdomain.com">
-                                    <div class="form-text">Domain yang digunakan untuk kirim email via Mailgun.</div>
-                                </div>
-                                <div class="mb-3">
-                                    <label class="form-label">Mailgun Private API Key</label>
-                                    <div class="input-group">
-                                        <input type="password" class="form-control" name="mailgun_api_key"
-                                            placeholder="{{ ($configs[$ctx]['has_api_key'] ?? false) ? '••••••••••••••••••••••• (tersimpan)' : 'key-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx' }}">
-                                        <button class="btn btn-outline-secondary btn-toggle-pw" type="button">
-                                            <i class="bx bx-show"></i>
-                                        </button>
-                                    </div>
-                                    <div class="form-text">Kosongkan untuk tidak mengubah key yang tersimpan.</div>
-                                </div>
-                                <div class="d-flex gap-2">
-                                    <button type="submit" class="btn btn-primary btn-sm">Simpan</button>
-                                    <button type="button" class="btn btn-outline-info btn-sm btn-test-mailgun" data-context="{{ $ctx }}">
-                                        <i class="bx bx-check-circle me-1"></i>Test Koneksi
-                                    </button>
-                                </div>
-                            </form>
-                        </div>
+            <div class="alert alert-info">Masukkan API key Brevo (bukan password SMTP). Buat API key di <a href="https://app.brevo.com/settings/keys/api" target="_blank" rel="noopener">Brevo → SMTP & API → API Keys</a>.</div>
+            <form id="brevo-config-form">
+                @csrf
+                <div class="mb-3">
+                    <label class="form-label">Brevo API Key</label>
+                    <div class="input-group">
+                        <input type="password" class="form-control" name="brevo_api_key" required placeholder="{{ $hasApiKey ? '•••••••••• (tersimpan; isi hanya untuk mengganti)' : 'xkeysib-...' }}">
+                        <button class="btn btn-outline-secondary btn-toggle-pw" type="button"><i class="bx bx-show"></i></button>
                     </div>
+                    <div class="form-text">Status: {{ $hasApiKey ? 'API key tersimpan' : 'Belum dikonfigurasi' }}. Key tersimpan terenkripsi di server.</div>
                 </div>
-                @endforeach
-            </div>
+                <button type="submit" class="btn btn-primary btn-sm">Simpan API Key</button>
+                <button type="button" class="btn btn-outline-info btn-sm" id="btn-test-brevo"><i class="bx bx-check-circle me-1"></i>Test Koneksi</button>
+            </form>
         </div>
     </div>
 
@@ -82,25 +43,18 @@
         <div class="card-body">
             <div class="row g-3 align-items-end">
                 <div class="col-6 col-md-3">
-                    <label class="form-label">Konteks</label>
-                    <select class="form-select" id="filter-context">
-                        <option value="all">Semua</option>
-                        <option value="notifications">Notifikasi</option>
-                        <option value="interview">Interview</option>
-                    </select>
-                </div>
-                <div class="col-6 col-md-3">
                     <label class="form-label">Tipe Event</label>
                     <select class="form-select" id="filter-event">
                         <option value="">Semua</option>
+                        <option value="sent">Sent</option>
                         <option value="delivered">Delivered</option>
-                        <option value="failed">Failed</option>
-                        <option value="bounced">Bounced</option>
-                        <option value="accepted">Accepted</option>
+                        <option value="hardbounce">Hard bounce</option>
+                        <option value="softbounce">Soft bounce</option>
+                        <option value="blocked">Blocked</option>
+                        <option value="invalid">Invalid</option>
+                        <option value="spam">Spam</option>
                         <option value="opened">Opened</option>
-                        <option value="clicked">Clicked</option>
-                        <option value="complained">Complained</option>
-                        <option value="unsubscribed">Unsubscribed</option>
+                        <option value="click">Click</option>
                     </select>
                 </div>
                 <div class="col-6 col-md-2">
@@ -147,7 +101,7 @@
                     <tr>
                         <th style="width:140px">Waktu</th>
                         <th style="width:110px">Event</th>
-                        <th style="width:80px">Konteks</th>
+                        <th style="width:80px">Provider</th>
                         <th>Recipient</th>
                         <th>Subject</th>
                         <th>Keterangan</th>
@@ -156,7 +110,7 @@
                 <tbody id="log-tbody">
                     <tr>
                         <td colspan="6" class="text-center text-muted py-4">
-                            Klik <strong>Muat Log</strong> untuk mengambil data dari Mailgun.
+                            Klik <strong>Muat Log</strong> untuk mengambil data dari Brevo.
                         </td>
                     </tr>
                 </tbody>
@@ -174,287 +128,72 @@
 
 @push('scripts')
 <script>
-(function () {
-    'use strict';
+(() => {
+    const csrf = document.querySelector('meta[name="csrf-token"]')?.content || document.querySelector('[name="_token"]')?.value;
+    const alertBox = document.getElementById('log-alert-container');
+    const tbody = document.getElementById('log-tbody');
+    const fetchButton = document.getElementById('btn-fetch-logs');
+    let page = 0;
+    let lastCount = 0;
+    const esc = value => value ? String(value).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[ch])) : '-';
 
-    // ── Toggle password visibility ────────────────────────────────────
-    document.querySelectorAll('.btn-toggle-pw').forEach(btn => {
-        btn.addEventListener('click', function () {
-            const input = this.previousElementSibling;
-            if (input.type === 'password') {
-                input.type = 'text';
-                this.innerHTML = '<i class="bx bx-hide"></i>';
-            } else {
-                input.type = 'password';
-                this.innerHTML = '<i class="bx bx-show"></i>';
-            }
-        });
+    document.querySelector('.btn-toggle-pw')?.addEventListener('click', function () {
+        const input = this.previousElementSibling;
+        input.type = input.type === 'password' ? 'text' : 'password';
     });
-
-    // ── Save Mailgun Config ───────────────────────────────────────────
-    document.querySelectorAll('.mailgun-config-form').forEach(form => {
-        form.addEventListener('submit', async function (e) {
-            e.preventDefault();
-            const ctx = this.dataset.context;
-            const fd  = new FormData(this);
-
-            try {
-                const res = await fetch(`/api/settings/mailgun-logs/config/${ctx}`, {
-                    method: 'POST',
-                    headers: {
-                        'X-CSRF-TOKEN': this.querySelector('[name="_token"]').value,
-                        'Accept': 'application/json',
-                    },
-                    body: fd,
-                });
-                const data = await res.json();
-                if (!data.success) throw new Error(data.message || 'Gagal menyimpan');
-
-                const badge = document.getElementById(`badge-config-${ctx}`);
-                if (data.data?.has_api_key) {
-                    badge.className = 'badge bg-success';
-                    badge.textContent = 'Terkonfigurasi';
-                }
-                Swal.fire('Berhasil', data.message, 'success');
-            } catch (err) {
-                Swal.fire('Error', err.message || 'Terjadi kesalahan', 'error');
-            }
-        });
-    });
-
-    // ── Test Mailgun Connection ───────────────────────────────────────
-    document.querySelectorAll('.btn-test-mailgun').forEach(btn => {
-        btn.addEventListener('click', async function () {
-            const ctx = this.dataset.context;
-            this.disabled = true;
-            this.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Testing...';
-
-            try {
-                const csrf = document.querySelector(`[data-context="${ctx}"] [name="_token"]`)?.value
-                    || document.querySelector('[name="_token"]')?.value;
-
-                const res = await fetch(`/api/settings/mailgun-logs/test/${ctx}`, {
-                    method: 'POST',
-                    headers: {
-                        'X-CSRF-TOKEN': csrf,
-                        'Accept': 'application/json',
-                    },
-                });
-                const data = await res.json();
-                Swal.fire(data.success ? 'Berhasil' : 'Gagal', data.message, data.success ? 'success' : 'error');
-            } catch (err) {
-                Swal.fire('Error', err.message, 'error');
-            } finally {
-                this.disabled = false;
-                this.innerHTML = '<i class="bx bx-check-circle me-1"></i>Test Koneksi';
-            }
-        });
-    });
-
-    // ── Fetch Logs ────────────────────────────────────────────────────
-    const btnFetch   = document.getElementById('btn-fetch-logs');
-    const tbody      = document.getElementById('log-tbody');
-    const totalBadge = document.getElementById('total-badge');
-    const alertBox   = document.getElementById('log-alert-container');
-
-    // Pagination state (cursor-based — Mailgun doesn't return total pages)
-    let currentPage = 1;
-    let nextCursor  = null;
-    let prevCursor  = null;
-    let cursorStack = []; // stack of next-cursor per visited page
-
-    const EVENT_BADGES = {
-        delivered:    'bg-success',
-        accepted:     'bg-primary',
-        failed:       'bg-danger',
-        bounced:      'bg-danger',
-        complained:   'bg-warning text-dark',
-        unsubscribed: 'bg-secondary',
-        opened:       'bg-info text-dark',
-        clicked:      'bg-info text-dark',
-    };
-
-    const CONTEXT_LABELS = {
-        notifications: '<span class="badge bg-label-primary">Notif</span>',
-        interview:     '<span class="badge bg-label-warning">Interview</span>',
-    };
-
-    function escHtml(str) {
-        if (!str) return '-';
-        return String(str)
-            .replace(/&/g, '&amp;')
-            .replace(/</g, '&lt;')
-            .replace(/>/g, '&gt;')
-            .replace(/"/g, '&quot;');
-    }
-
-    function renderRows(items) {
-        if (!items.length) {
-            tbody.innerHTML = '<tr><td colspan="6" class="text-center text-muted py-4">Tidak ada data event untuk filter yang dipilih.</td></tr>';
-            return;
-        }
-
-        tbody.innerHTML = items.map(item => {
-            const eventClass = EVENT_BADGES[item.event] || 'bg-secondary';
-            const ctx        = item._context || '';
-            const ctxBadge   = CONTEXT_LABELS[ctx] || `<span class="badge bg-secondary">${escHtml(ctx)}</span>`;
-            const reason     = [item.reason, item.description].filter(Boolean).join(' — ');
-
-            return `<tr>
-                <td class="text-nowrap" style="font-size:0.8rem">${escHtml(item.datetime)}</td>
-                <td><span class="badge ${eventClass}">${escHtml(item.event)}</span></td>
-                <td>${ctxBadge}</td>
-                <td style="max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"
-                    title="${escHtml(item.recipient)}">${escHtml(item.recipient)}</td>
-                <td style="max-width:250px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"
-                    title="${escHtml(item.subject)}">${escHtml(item.subject)}</td>
-                <td style="max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"
-                    title="${escHtml(reason)}">${escHtml(reason) || '-'}</td>
-            </tr>`;
-        }).join('');
-    }
-
-    function renderPagination(total, nCursor, pCursor) {
-        nextCursor = nCursor || null;
-        prevCursor = pCursor || null;
-
-        const hasPrev = currentPage > 1;
-        const hasNext = !!nextCursor;
-
-        // Always show footer when there is data
-        if (total === 0 && !hasPrev) {
-            $('#paginationContainer').hide();
-            return;
-        }
-
-        const limit = parseInt(document.getElementById('filter-limit').value, 10) || 25;
-        const from  = (currentPage - 1) * limit + 1;
-        const to    = (currentPage - 1) * limit + total;
-
-        $('#paginationInfo').text(`Menampilkan ${from}–${to} item · Halaman ${currentPage}`);
-
-        let links = '<ul class="pagination pagination-sm mb-0">';
-
-        // Previous
-        links += `<li class="page-item ${!hasPrev ? 'disabled' : ''}">
-            <a class="page-link" href="#" id="pg-prev-link">&#8249;</a></li>`;
-
-        // Current page badge
-        links += `<li class="page-item active">
-            <span class="page-link">${currentPage}</span></li>`;
-
-        // Next
-        links += `<li class="page-item ${!hasNext ? 'disabled' : ''}">
-            <a class="page-link" href="#" id="pg-next-link">&#8250;</a></li>`;
-
-        links += '</ul>';
-
-        $('#paginationLinks').html(links);
-        $('#paginationContainer').show();
-
-        // Bind nav buttons after render
-        if (hasPrev) {
-            $('#pg-prev-link').off('click').on('click', function (e) {
-                e.preventDefault();
-                cursorStack.pop();
-                currentPage--;
-                const params = buildBaseParams();
-                if (currentPage > 1 && cursorStack.length > 0) {
-                    params.set('cursor', cursorStack[cursorStack.length - 1]);
-                }
-                doFetch(params, false);
-            });
-        }
-
-        if (hasNext) {
-            $('#pg-next-link').off('click').on('click', function (e) {
-                e.preventDefault();
-                cursorStack.push(nextCursor);
-                currentPage++;
-                const params = buildBaseParams();
-                params.set('cursor', nextCursor);
-                doFetch(params, false);
-            });
-        }
-    }
-
-    function buildBaseParams() {
-        const params    = new URLSearchParams();
-        const context   = document.getElementById('filter-context').value;
-        const event     = document.getElementById('filter-event').value;
-        const begin     = document.getElementById('filter-begin').value;
-        const end       = document.getElementById('filter-end').value;
-        const limit     = document.getElementById('filter-limit').value;
-        const recipient = document.getElementById('filter-recipient').value.trim();
-
-        if (context)   params.set('context', context);
-        if (event)     params.set('event', event);
-        if (begin)     params.set('begin', begin);
-        if (end)       params.set('end', end);
-        if (limit)     params.set('limit', limit);
-        if (recipient) params.set('recipient', recipient);
-
-        return params;
-    }
-
-    async function doFetch(params, resetPagination = true) {
-        btnFetch.disabled = true;
-        btnFetch.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Memuat...';
-        alertBox.innerHTML = '';
-        tbody.innerHTML = '<tr><td colspan="6" class="text-center py-4"><span class="spinner-border spinner-border-sm me-2"></span>Mengambil data dari Mailgun...</td></tr>';
-
-        if (resetPagination) {
-            $('#paginationContainer').hide();
-        }
-
+    document.getElementById('brevo-config-form')?.addEventListener('submit', async event => {
+        event.preventDefault();
+        const form = event.currentTarget;
         try {
-            const res  = await fetch(`/api/settings/mailgun-logs/events?${params.toString()}`, {
-                headers: { 'Accept': 'application/json' },
-            });
-            const data = await res.json();
-
-            if (!res.ok || !data.success) {
-                alertBox.innerHTML = `<div class="alert alert-danger m-3">${escHtml(data.message || 'Gagal mengambil log')}</div>`;
-                tbody.innerHTML = '<tr><td colspan="6" class="text-center text-muted py-4">Gagal memuat data.</td></tr>';
-                totalBadge.textContent = '0';
-                $('#paginationContainer').hide();
-                return;
-            }
-
-            if (data.warning) {
-                alertBox.innerHTML = `<div class="alert alert-warning m-3">${escHtml(data.warning)}</div>`;
-            }
-
-            totalBadge.textContent = data.total ?? 0;
-            renderRows(data.data || []);
-            renderPagination(data.total ?? 0, data.next_cursor ?? null, data.prev_cursor ?? null);
-        } catch (err) {
-            alertBox.innerHTML = `<div class="alert alert-danger m-3">Terjadi kesalahan: ${escHtml(err.message)}</div>`;
-            tbody.innerHTML = '<tr><td colspan="6" class="text-center text-muted py-4">Error.</td></tr>';
-        } finally {
-            btnFetch.disabled = false;
-            btnFetch.innerHTML = '<i class="bx bx-refresh me-1"></i>Muat Log';
-        }
-    }
-
-    // First load / filter reset
-    btnFetch.addEventListener('click', function () {
-        currentPage = 1;
-        nextCursor  = null;
-        prevCursor  = null;
-        cursorStack = [];
-        doFetch(buildBaseParams(), true);
+            const response = await fetch('/api/settings/brevo-logs/config', {method:'POST', headers:{'X-CSRF-TOKEN':csrf,'Accept':'application/json'}, body:new FormData(form)});
+            const data = await response.json();
+            if (!response.ok) throw new Error(data.message || 'Gagal menyimpan API key');
+            form.querySelector('[name="brevo_api_key"]').value = '';
+            Swal.fire('Berhasil', data.message, 'success');
+        } catch (error) { Swal.fire('Gagal', error.message, 'error'); }
+    });
+    document.getElementById('btn-test-brevo')?.addEventListener('click', async function () {
+        this.disabled = true;
+        try {
+            const response = await fetch('/api/settings/brevo-logs/test', {method:'POST', headers:{'X-CSRF-TOKEN':csrf,'Accept':'application/json'}});
+            const data = await response.json();
+            Swal.fire(data.success ? 'Berhasil' : 'Gagal', data.message, data.success ? 'success' : 'error');
+        } catch (error) { Swal.fire('Gagal', error.message, 'error'); }
+        finally { this.disabled = false; }
     });
 
-    // Reset pagination counter when filter values change
-    ['filter-context','filter-event','filter-begin','filter-end','filter-limit','filter-recipient']
-        .forEach(id => {
-            const el = document.getElementById(id);
-            if (el) el.addEventListener('change', () => {
-                currentPage = 1; nextCursor = null; prevCursor = null; cursorStack = [];
-                $('#paginationContainer').hide();
-            });
-        });
+    async function loadLogs(offset = 0) {
+        fetchButton.disabled = true;
+        alertBox.innerHTML = '';
+        tbody.innerHTML = '<tr><td colspan="6" class="text-center py-4">Mengambil data dari Brevo...</td></tr>';
+        const params = new URLSearchParams({limit:document.getElementById('filter-limit').value, offset:String(offset)});
+        for (const [id, key] of [['filter-event','event'],['filter-begin','begin'],['filter-end','end'],['filter-recipient','recipient']]) {
+            const value = document.getElementById(id).value.trim();
+            if (value) params.set(key, value);
+        }
+        try {
+            const response = await fetch(`/api/settings/brevo-logs/events?${params}`, {headers:{Accept:'application/json'}});
+            const data = await response.json();
+            if (!response.ok || !data.success) throw new Error(data.message || 'Gagal mengambil log');
+            const items = data.data || [];
+            lastCount = items.length;
+            page = Math.floor(offset / Number(params.get('limit'))) + 1;
+            document.getElementById('total-badge').textContent = lastCount;
+            tbody.innerHTML = items.length ? items.map(item => `<tr><td class="text-nowrap">${esc(item.datetime)}</td><td><span class="badge bg-secondary">${esc(item.event)}</span></td><td><span class="badge bg-label-info">Brevo</span></td><td>${esc(item.recipient)}</td><td>${esc(item.subject)}</td><td>${esc(item.reason || item.description)}</td></tr>`).join('') : '<tr><td colspan="6" class="text-center text-muted py-4">Tidak ada log untuk filter yang dipilih.</td></tr>';
+            const limit = Number(params.get('limit'));
+            document.getElementById('paginationInfo').textContent = `Halaman ${page}`;
+            document.getElementById('paginationContainer').style.display = (offset > 0 || lastCount === limit) ? '' : 'none';
+            document.getElementById('paginationLinks').innerHTML = `<button class="btn btn-sm btn-outline-secondary me-1" ${offset <= 0 ? 'disabled' : ''} id="page-prev">Sebelumnya</button><button class="btn btn-sm btn-outline-secondary" ${lastCount < limit ? 'disabled' : ''} id="page-next">Berikutnya</button>`;
+            document.getElementById('page-prev')?.addEventListener('click', () => loadLogs(Math.max(0, offset - limit)));
+            document.getElementById('page-next')?.addEventListener('click', () => loadLogs(offset + limit));
+        } catch (error) {
+            alertBox.innerHTML = `<div class="alert alert-danger m-3">${esc(error.message)}</div>`;
+            tbody.innerHTML = '<tr><td colspan="6" class="text-center text-muted py-4">Gagal memuat data.</td></tr>';
+            document.getElementById('paginationContainer').style.display = 'none';
+        } finally { fetchButton.disabled = false; }
+    }
+    fetchButton.addEventListener('click', () => loadLogs());
+    ['filter-event','filter-begin','filter-end','filter-limit','filter-recipient'].forEach(id => document.getElementById(id).addEventListener('change', () => { page = 0; }));
 })();
 </script>
 @endpush

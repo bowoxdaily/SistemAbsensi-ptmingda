@@ -355,8 +355,8 @@ class AttendanceController extends Controller
                 // Only calculate late minutes for 'hadir' and 'terlambat' status (and if checkInTime exists)
                 if (in_array($status, ['hadir', 'terlambat']) && $schedule && $checkInTime) {
                     try {
-                        // Get start time in H:i format (remove seconds if present)
-                        $startTime = substr($schedule->start_time, 0, 5); // Get HH:MM only
+                        // WorkSchedule casts start_time to Carbon; use its time, not its serialized date.
+                        $startTime = $schedule->start_time->format('H:i');
                         $scheduledTime = Carbon::createFromFormat('Y-m-d H:i', $dateString . ' ' . $startTime);
 
                         if ($checkInTime->gt($scheduledTime)) {
@@ -377,8 +377,8 @@ class AttendanceController extends Controller
 
                 if ($schedule && $checkInTime) {
                     try {
-                        // Get start time in H:i format (remove seconds if present)
-                        $startTime = substr($schedule->start_time, 0, 5); // Get HH:MM only
+                        // WorkSchedule casts start_time to Carbon; use its time, not its serialized date.
+                        $startTime = $schedule->start_time->format('H:i');
                         $scheduledTime = Carbon::createFromFormat('Y-m-d H:i', $dateString . ' ' . $startTime);
 
                         if ($checkInTime->gt($scheduledTime)) {

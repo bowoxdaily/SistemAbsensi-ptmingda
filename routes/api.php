@@ -317,11 +317,11 @@ Route::middleware(['web', 'auth', 'admin'])->prefix('settings/email-smtp')->grou
     Route::post('/{context}/test', [EmailSmtpSettingController::class, 'test']);
 });
 
-// Mailgun Log API
-Route::middleware(['web', 'auth', 'admin'])->prefix('settings/mailgun-logs')->group(function () {
-    Route::get('/events', [\App\Http\Controllers\Admin\MailgunLogController::class, 'events']);
-    Route::post('/config/{context}', [\App\Http\Controllers\Admin\MailgunLogController::class, 'saveConfig']);
-    Route::post('/test/{context}', [\App\Http\Controllers\Admin\MailgunLogController::class, 'testConnection']);
+// Brevo Log API
+Route::middleware(['web', 'auth', 'admin'])->prefix('settings/brevo-logs')->group(function () {
+    Route::get('/events', [\App\Http\Controllers\Admin\BrevoLogController::class, 'events']);
+    Route::post('/config', [\App\Http\Controllers\Admin\BrevoLogController::class, 'saveConfig']);
+    Route::post('/test', [\App\Http\Controllers\Admin\BrevoLogController::class, 'testConnection']);
 });
 
 // Leave Management API (Admin)
