@@ -193,7 +193,9 @@ class ExternalKaryawanController extends Controller
         // Selalu tambahkan profile_photo_url
         $profilePhoto = $data['profile_photo'] ?? null;
         if (!empty($profilePhoto)) {
-            $data['profile_photo_url'] = Storage::url($profilePhoto);
+            $data['profile_photo_url'] = filter_var($profilePhoto, FILTER_VALIDATE_URL)
+                ? $profilePhoto
+                : Storage::disk('r2')->url(ltrim($profilePhoto, '/'));
         } else {
             $data['profile_photo_url'] = null;
         }

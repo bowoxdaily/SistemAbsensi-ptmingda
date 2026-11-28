@@ -2646,9 +2646,15 @@
                     // Data Pribadi
                     $('#detailProfileName').text(k.name || '-');
                     $('#detailProfileCode').text(k.employee_code || '-');
-                    const profilePhotoUrl = k.profile_photo_url || "{{ asset('sneat-1.0.0/assets/img/avatars/1.png') }}";
-                    $('#detailProfilePhoto').attr('src', profilePhotoUrl);
-                    $('#profilePhotoModalImage').attr('src', profilePhotoUrl);
+                    const fallbackPhotoUrl = "{{ asset('sneat-1.0.0/assets/img/avatars/1.png') }}";
+                    const profilePhotoUrl = k.profile_photo_url || fallbackPhotoUrl;
+                    $('#detailProfilePhoto, #profilePhotoModalImage')
+                        .off('error.profilePhoto')
+                        .on('error.profilePhoto', function() {
+                            this.onerror = null;
+                            this.src = fallbackPhotoUrl;
+                        })
+                        .attr('src', profilePhotoUrl);
                     $('#profilePhotoDownload').attr('href', `/api/karyawan/${k.id}/profile-photo/download`).toggle(!!k.profile_photo_url && !/^https?:\/\//i.test(k.profile_photo));
                     $('#detailEmployeeCode').text(k.employee_code);
                     $('#detailNik').text(k.nik || '-');
