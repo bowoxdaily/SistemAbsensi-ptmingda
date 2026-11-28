@@ -513,8 +513,11 @@
                                 <div class="mb-3" id="employeePhotoSection" style="display: none;">
                                     <label for="profile_photo" class="form-label small">Foto Profil Karyawan</label>
                                     <div class="d-flex align-items-center gap-3">
-                                        <img id="employeePhotoPreview" src="" alt="Foto profil karyawan"
-                                            class="rounded-circle" style="width: 64px; height: 64px; object-fit: cover; display: none;">
+                                        <img id="employeePhotoPreview" src="" alt="Pilih foto profil"
+                                            class="rounded-circle" role="button" tabindex="0" title="Klik untuk memilih foto"
+                                            style="width: 64px; height: 64px; object-fit: cover; display: none; cursor: pointer;"
+                                            onclick="document.getElementById('profile_photo').click()"
+                                            onkeydown="if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); this.click(); }">
                                         <input type="file" class="form-control form-control-sm" id="profile_photo"
                                             accept="image/jpeg,image/png,image/webp">
                                         <button type="button" class="btn btn-sm btn-outline-primary" id="uploadEmployeePhotoBtn"
@@ -967,6 +970,24 @@
         </div>
     </div>
 
+    <div class="modal fade" id="profilePhotoModal" tabindex="-1" aria-labelledby="profilePhotoModalTitle" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="profilePhotoModalTitle">Foto Profil</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+                </div>
+                <div class="modal-body text-center">
+                    <img id="profilePhotoModalImage" src="" alt="Foto profil ukuran penuh" class="img-fluid rounded" style="max-height: 70vh;">
+                </div>
+                <div class="modal-footer">
+                    <a id="profilePhotoDownload" class="btn btn-primary" href="" download>Unduh Foto</a>
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Tutup</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- Detail Modal -->
     <div class="modal fade" id="detailModal" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
@@ -977,8 +998,11 @@
                 </div>
                 <div class="modal-body">
                     <div class="d-flex align-items-center gap-3 mb-3">
-                        <img id="detailProfilePhoto" src="{{ asset('sneat-1.0.0/assets/img/avatars/1.png') }}" alt="Foto profil karyawan"
-                            class="rounded-circle" width="88" height="88" style="object-fit: cover;">
+                        <button type="button" class="btn p-0 border-0 bg-transparent" id="detailProfilePhotoButton"
+                            aria-label="Lihat foto profil ukuran penuh" data-bs-toggle="modal" data-bs-target="#profilePhotoModal">
+                            <img id="detailProfilePhoto" src="{{ asset('sneat-1.0.0/assets/img/avatars/1.png') }}" alt="Foto profil karyawan"
+                                class="rounded-circle" width="88" height="88" style="object-fit: cover; cursor: zoom-in;">
+                        </button>
                         <div>
                             <h5 id="detailProfileName" class="mb-1"></h5>
                             <span id="detailProfileCode" class="text-muted"></span>
@@ -2423,7 +2447,14 @@
                 success: function(response) {
                     showAlert(response.message, 'success');
                     $('#profile_photo').val('');
-                    editKaryawan(id);
+                    if (response.photo_url) {
+                        const photoUrl = `${response.photo_url}${response.photo_url.includes('?') ? '&' : '?'}v=${Date.now()}`;
+                        $('#employeePhotoPreview').attr('src', photoUrl).show();
+                        $('#detailProfilePhoto').attr('src', photoUrl);
+                        $('#profilePhotoModalImage').attr('src', photoUrl);
+                        $('#profilePhotoDownload').attr('href', photoUrl).show();
+                    }
+                    loadKaryawans(currentPage);
                 },
                 error: function(xhr) {
                     showAlert(xhr.responseJSON?.message || 'Gagal mengunggah foto profil.', 'danger');
@@ -2490,6 +2521,12 @@
                 emergency_contact_phone: $('#emergency_contact_phone').val()
             };
 
+            const formData = new FormData();
+            Object.entries(data).forEach(([key, value]) => formData.append(key, value ?? ''));
+            const photoFile = $('#profile_photo')[0]?.files[0];
+            if (photoFile) formData.append('profile_photo', photoFile);
+            if (method === 'PUT') formData.append('_method', 'PUT');
+
             $('.form-control, .form-select').removeClass('is-invalid');
             $('.invalid-feedback').text('');
             $('#submitBtn').prop('disabled', true);
@@ -2497,8 +2534,10 @@
 
             $.ajax({
                 url: url,
-                method: method,
-                data: data,
+                method: method === 'PUT' ? 'POST' : method,
+                data: formData,
+                processData: false,
+                contentType: false,
                 headers: {
                     'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content')
                 },
@@ -2607,7 +2646,10 @@
                     // Data Pribadi
                     $('#detailProfileName').text(k.name || '-');
                     $('#detailProfileCode').text(k.employee_code || '-');
-                    $('#detailProfilePhoto').attr('src', k.profile_photo_url || "{{ asset('sneat-1.0.0/assets/img/avatars/1.png') }}");
+                    const profilePhotoUrl = k.profile_photo_url || "{{ asset('sneat-1.0.0/assets/img/avatars/1.png') }}";
+                    $('#detailProfilePhoto').attr('src', profilePhotoUrl);
+                    $('#profilePhotoModalImage').attr('src', profilePhotoUrl);
+                    $('#profilePhotoDownload').attr('href', `/api/karyawan/${k.id}/profile-photo/download`).toggle(!!k.profile_photo_url && !/^https?:\/\//i.test(k.profile_photo));
                     $('#detailEmployeeCode').text(k.employee_code);
                     $('#detailNik').text(k.nik || '-');
                     $('#detailName').text(k.name);

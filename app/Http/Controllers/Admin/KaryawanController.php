@@ -380,6 +380,8 @@ class KaryawanController extends Controller
             'emergency_contact_name' => 'required|string|max:100',
             'emergency_contact_phone' => 'required|string|max:20',
             'status' => 'required|in:active,inactive,resign,mangkir,gagal_probation,pending,phk',
+            'profile_photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:10240'],
+
         ], [
             'employee_code.required' => 'Kode karyawan wajib diisi',
             'employee_code.unique' => 'Kode karyawan sudah ada',
@@ -416,7 +418,26 @@ class KaryawanController extends Controller
         try {
             // Normalize geographic fields to UPPERCASE before update
             $data = $this->normalizeGeographicData($request->all());
+            unset($data['profile_photo']);
+
+            if ($request->hasFile('profile_photo')) {
+                $file = $request->file('profile_photo');
+                $photoPath = 'profile_photos/profile_' . $karyawan->id . '_' . uniqid() . '.webp';
+                $image = (new ImageManager(new Driver()))->read($file)->scale(width: 500, height: 500);
+
+                if (!Storage::disk('r2')->put($photoPath, (string) $image->toWebp(quality: 85))) {
+                    throw new \RuntimeException('Gagal menyimpan foto profil ke R2.');
+                }
+
+                $oldPhoto = $karyawan->profile_photo;
+                $data['profile_photo'] = $photoPath;
+            }
+
             $karyawan->update($data);
+
+            if (!empty($oldPhoto) && !filter_var($oldPhoto, FILTER_VALIDATE_URL) && Storage::disk('r2')->exists($oldPhoto)) {
+                Storage::disk('r2')->delete($oldPhoto);
+            }
 
             // Update user if email changed
             if ($karyawan->user && $karyawan->user->email !== $request->email) {
@@ -562,6 +583,23 @@ class KaryawanController extends Controller
         ]);
     }
 
+    public function downloadProfilePhoto($id)
+    {
+        $karyawan = Karyawans::findOrFail($id);
+        $path = $karyawan->profile_photo;
+
+        abort_unless($path, 404, 'Foto profil tidak ditemukan.');
+
+        if (filter_var($path, FILTER_VALIDATE_URL)) {
+            abort(404, 'Foto profil tidak tersedia di penyimpanan R2.');
+        }
+
+        $disk = Storage::disk('r2');
+        abort_unless($disk->exists($path), 404, 'File foto profil tidak ditemukan.');
+
+        return $disk->download($path, 'foto-profil-' . $karyawan->employee_code . '.' . pathinfo($path, PATHINFO_EXTENSION));
+    }
+
     public function updateProfilePhoto(Request $request, $id)
     {
         $request->validate([
@@ -570,6 +608,7 @@ class KaryawanController extends Controller
 
         $karyawan = Karyawans::findOrFail($id);
         $file = $request->file('profile_photo');
+
         $path = 'profile_photos/profile_' . $karyawan->id . '_' . uniqid() . '.webp';
         $image = (new ImageManager(new Driver()))->read($file)->scale(width: 500, height: 500);
 
@@ -584,7 +623,11 @@ class KaryawanController extends Controller
             Storage::disk('r2')->delete($oldPhoto);
         }
 
-        return response()->json(['success' => true, 'message' => 'Foto profil karyawan berhasil diperbarui.']);
+        return response()->json([
+            'success' => true,
+            'message' => 'Foto profil karyawan berhasil diperbarui.',
+            'photo_url' => Storage::disk('r2')->url($path),
+        ]);
     }
 
     /**

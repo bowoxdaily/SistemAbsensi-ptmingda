@@ -135,6 +135,7 @@ Route::middleware(['web', 'auth'])->prefix('karyawan')->group(function () {
     Route::get('/status-report', [KaryawanController::class, 'statusReport']);
     Route::get('/', [KaryawanController::class, 'index']);
     Route::get('/{id}', [KaryawanController::class, 'show']);
+    Route::get('/{id}/profile-photo/download', [KaryawanController::class, 'downloadProfilePhoto']);
 });
 
 // Karyawan - Write endpoints (admin/manager only, viewer blocked)
