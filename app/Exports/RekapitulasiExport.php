@@ -91,6 +91,7 @@ class RekapitulasiExport implements FromCollection, WithHeadings, WithMapping, W
             ->selectRaw("employee_id,
                 SUM(CASE WHEN status = 'hadir' THEN 1 ELSE 0 END) AS hadir,
                 SUM(CASE WHEN status = 'terlambat' THEN 1 ELSE 0 END) AS terlambat,
+                SUM(CASE WHEN status = 'dinas_luar' THEN 1 ELSE 0 END) AS dinas_luar,
                 SUM(CASE WHEN status = 'izin' THEN 1 ELSE 0 END) AS izin,
                 SUM(CASE WHEN status = 'sakit' THEN 1 ELSE 0 END) AS sakit,
                 SUM(CASE WHEN status IN ('cuti', 'cuti_tahunan', 'cuti_umrah', 'cuti_hamil') THEN 1 ELSE 0 END) AS cuti,
@@ -106,6 +107,7 @@ class RekapitulasiExport implements FromCollection, WithHeadings, WithMapping, W
             $stats = [
                 'hadir' => (int) ($summary->hadir ?? 0),
                 'terlambat' => (int) ($summary->terlambat ?? 0),
+                'dinas_luar' => (int) ($summary->dinas_luar ?? 0),
                 'izin' => (int) ($summary->izin ?? 0),
                 'sakit' => (int) ($summary->sakit ?? 0),
                 'cuti' => (int) ($summary->cuti ?? 0),
@@ -113,7 +115,7 @@ class RekapitulasiExport implements FromCollection, WithHeadings, WithMapping, W
             ];
 
             $workingDays = $this->calculateWorkingDays($employee, $this->startDate, $this->endDate);
-            $totalPresent = $stats['hadir'] + $stats['terlambat'];
+            $totalPresent = $stats['hadir'] + $stats['terlambat'] + $stats['dinas_luar'];
             $percentage = $workingDays > 0 ? round(($totalPresent / $workingDays) * 100, 1) : 0;
 
             $rekapitulasi->push((object)[
@@ -123,6 +125,7 @@ class RekapitulasiExport implements FromCollection, WithHeadings, WithMapping, W
                 'position' => $employee->position->name ?? '-',
                 'hadir' => $stats['hadir'],
                 'terlambat' => $stats['terlambat'],
+                'dinas_luar' => $stats['dinas_luar'],
                 'izin' => $stats['izin'],
                 'sakit' => $stats['sakit'],
                 'cuti' => $stats['cuti'],
@@ -150,6 +153,7 @@ class RekapitulasiExport implements FromCollection, WithHeadings, WithMapping, W
                 'Jabatan',
                 'Hadir',
                 'Terlambat',
+                'Dinas Luar',
                 'Izin',
                 'Sakit',
                 'Cuti',
@@ -173,6 +177,7 @@ class RekapitulasiExport implements FromCollection, WithHeadings, WithMapping, W
             $row->position,
             $row->hadir,
             $row->terlambat,
+            $row->dinas_luar,
             $row->izin,
             $row->sakit,
             $row->cuti,
@@ -186,8 +191,8 @@ class RekapitulasiExport implements FromCollection, WithHeadings, WithMapping, W
     public function styles(Worksheet $sheet)
     {
         // Merge title cells
-        $sheet->mergeCells('A1:N1');
-        $sheet->mergeCells('A2:N2');
+        $sheet->mergeCells('A1:O1');
+        $sheet->mergeCells('A2:O2');
 
         // Title styling
         $sheet->getStyle('A1')->getFont()->setBold(true)->setSize(14);
@@ -195,7 +200,7 @@ class RekapitulasiExport implements FromCollection, WithHeadings, WithMapping, W
         $sheet->getStyle('A1:A2')->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
 
         // Header styling
-        $sheet->getStyle('A4:N4')->applyFromArray([
+        $sheet->getStyle('A4:O4')->applyFromArray([
             'font' => ['bold' => true, 'color' => ['rgb' => 'FFFFFF']],
             'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => '4472C4']],
             'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER, 'vertical' => Alignment::VERTICAL_CENTER],
@@ -203,17 +208,17 @@ class RekapitulasiExport implements FromCollection, WithHeadings, WithMapping, W
         ]);
 
         // Auto column width
-        foreach (range('A', 'N') as $col) {
+        foreach (range('A', 'O') as $col) {
             $sheet->getColumnDimension($col)->setAutoSize(true);
         }
 
         // Data alignment
         $lastRow = $sheet->getHighestRow();
         $sheet->getStyle('A5:A' . $lastRow)->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
-        $sheet->getStyle('F5:N' . $lastRow)->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+        $sheet->getStyle('F5:O' . $lastRow)->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
 
         // Borders for data
-        $sheet->getStyle('A4:N' . $lastRow)->applyFromArray([
+        $sheet->getStyle('A4:O' . $lastRow)->applyFromArray([
             'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_THIN, 'color' => ['rgb' => 'DDDDDD']]],
         ]);
 

@@ -89,7 +89,7 @@ class AttendanceEditRequestController extends Controller
     {
         $request->validate([
             'status' => 'nullable|in:pending,approved,rejected',
-            'attendance_status' => 'nullable|in:hadir,skorsing,terlambat,izin,sakit,cuti,alpha,libur,cuti_bersama,lembur,off,cuti_khusus,cuti_tahunan,cuti_umrah,cuti_hamil,cuti_menikah,cuti_duka,cuti_istri_melahirkan,cuti_keguguran,cuti_baptis_anak,cuti_khitanan_anak,cuti_menikahkan_anak,cuti_nasional',
+            'attendance_status' => 'nullable|in:hadir,skorsing,terlambat,izin,sakit,cuti,alpha,libur,cuti_bersama,lembur,off,cuti_khusus,cuti_tahunan,cuti_umrah,cuti_hamil,cuti_menikah,cuti_duka,cuti_istri_melahirkan,cuti_keguguran,cuti_baptis_anak,cuti_khitanan_anak,cuti_menikahkan_anak,cuti_nasional,dinas_luar',
             'search' => 'nullable|string|max:255',
         ]);
 
@@ -180,7 +180,7 @@ class AttendanceEditRequestController extends Controller
             'new_attendance_date' => 'required|date',
             'new_check_in'       => 'nullable|date_format:H:i',
             'new_check_out'      => 'nullable|date_format:H:i',
-            'new_status'         => 'required|in:hadir,skorsing,terlambat,izin,sakit,cuti,alpha,libur,cuti_bersama,lembur,off,cuti_khusus,cuti_tahunan,cuti_umrah,cuti_hamil,cuti_menikah,cuti_duka,cuti_istri_melahirkan,cuti_keguguran,cuti_baptis_anak,cuti_khitanan_anak,cuti_menikahkan_anak,cuti_nasional',
+            'new_status'         => 'required|in:hadir,skorsing,terlambat,izin,sakit,cuti,alpha,libur,cuti_bersama,lembur,off,cuti_khusus,cuti_tahunan,cuti_umrah,cuti_hamil,cuti_menikah,cuti_duka,cuti_istri_melahirkan,cuti_keguguran,cuti_baptis_anak,cuti_khitanan_anak,cuti_menikahkan_anak,cuti_nasional,dinas_luar',
             'reason'             => 'required|string|max:1000',
         ]);
 

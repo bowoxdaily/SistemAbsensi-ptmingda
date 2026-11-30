@@ -123,6 +123,7 @@
                         <option value="off">Off</option>
                         <option value="libur">Libur</option>
                         <option value="alpha">Alpha</option>
+                        <option value="dinas_luar">Dinas Luar</option>
                     </select>
                     <button type="button" class="btn btn-sm btn-success" id="btnExport">
                         <i class='bx bx-download'></i> Export CSV
@@ -251,7 +252,7 @@
             cuti_duka: 'Cuti Duka', cuti_istri_melahirkan: 'Cuti Istri Melahirkan',
             cuti_keguguran: 'Cuti Keguguran', cuti_baptis_anak: 'Cuti Baptis Anak',
             cuti_khitanan_anak: 'Cuti Khitanan Anak', cuti_menikahkan_anak: 'Cuti Menikahkan Anak',
-            cuti_nasional: 'Cuti Nasional', skorsing: 'Skorsing',
+            cuti_nasional: 'Cuti Nasional', skorsing: 'Skorsing', dinas_luar: 'Dinas Luar',
             off: 'Off', libur: 'Libur', alpha: 'Alpha',
         };
         return map[status] || status;

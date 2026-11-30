@@ -44,7 +44,7 @@ Route::get('/api/attendance/list', [AttendanceController::class, 'list']);
 
 ### Attendance Status Logic
 
-**Status Values:** `hadir`, `terlambat`, `izin`, `sakit`, `alpha`, `cuti`, `cuti_tahunan`
+**Status Values:** `hadir`, `terlambat`, `dinas_luar`, `izin`, `sakit`, `alpha`, `cuti`, `libur`, `cuti_bersama`, `lembur`, `off`, `cuti_khusus`, `cuti_tahunan`, `cuti_umrah`, `skorsing`, `cuti_hamil`, `cuti_menikah`, `cuti_duka`, `cuti_istri_melahirkan`, `cuti_keguguran`, `cuti_baptis_anak`, `cuti_khitanan_anak`, `cuti_menikahkan_anak`, `cuti_nasional`
 
 **Status Determination (in `AttendanceController::checkIn()`):**
 
@@ -182,7 +182,7 @@ Use Laravel's `Validator::make()` in controllers:
 $validator = Validator::make($request->all(), [
     'employee_id' => 'required|exists:employees,id',
     'date' => 'nullable|date',
-    'status' => 'nullable|in:hadir,terlambat,izin,sakit,alpha,cuti,cuti_tahunan',
+    'status' => 'nullable|in:hadir,terlambat,dinas_luar,izin,sakit,alpha,cuti,libur,cuti_bersama,lembur,off,cuti_khusus,cuti_tahunan,cuti_umrah,skorsing,cuti_hamil,cuti_menikah,cuti_duka,cuti_istri_melahirkan,cuti_keguguran,cuti_baptis_anak,cuti_khitanan_anak,cuti_menikahkan_anak,cuti_nasional',
 ]);
 
 if ($validator->fails()) {
@@ -299,7 +299,7 @@ $whatsapp->send('628123456789', 'Message text', $imageUrl);
 
 1. **Model Name Mismatch:** Use `Karyawans` model even though table is `employees` - don't create `Employee` model unless intentional refactor
 2. **CSRF Token:** Always include `X-CSRF-TOKEN` header in AJAX requests or use `@csrf` in forms
-3. **Status Values:** Hardcoded enum values - changing requires migration. Current: `hadir|terlambat|izin|sakit|alpha|cuti|cuti_tahunan`
+3. **Status Values:** Hardcoded enum values - changing requires migration. Current includes `dinas_luar`.
 4. **WorkSchedule Check:** Before marking alpha, verify employee has `work_schedule_id` and date is working day for their shift
 5. **Date Formats:** Database stores `Y-m-d` for dates, `H:i:s` for times. Use Carbon for parsing
 6. **API vs Web Routes:** Never put POST/PUT/DELETE in `web.php` - keep data operations in `api.php`

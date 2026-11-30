@@ -133,6 +133,7 @@
                                 <option value="off" {{ request('status') == 'off' ? 'selected' : '' }}>Off</option>
                                 <option value="libur" {{ request('status') == 'libur' ? 'selected' : '' }}>Libur</option>
                                 <option value="alpha" {{ request('status') == 'alpha' ? 'selected' : '' }}>Alpha</option>
+                                <option value="dinas_luar" {{ request('status') == 'dinas_luar' ? 'selected' : '' }}>Dinas Luar</option>
                             </select>
                         </div>
                         <div class="col-md-4">
@@ -353,6 +354,8 @@
                                             <span class="badge bg-secondary">OFF</span>
                                         @elseif($attendance->status == 'libur')
                                             <span class="badge bg-dark">LIBUR</span>
+                                        @elseif($attendance->status == 'dinas_luar')
+                                            <span class="badge bg-info">DINAS LUAR</span>
                                         @elseif($attendance->status == 'alpha')
                                             <span class="badge bg-danger">ALPHA</span>
                                         @else
@@ -616,6 +619,8 @@
                                             <span class="badge bg-secondary">OFF</span>
                                         @elseif($attendance->status == 'libur')
                                             <span class="badge bg-dark">LIBUR</span>
+                                        @elseif($attendance->status == 'dinas_luar')
+                                            <span class="badge bg-info">DINAS LUAR</span>
                                         @elseif($attendance->status == 'alpha')
                                             <span class="badge bg-danger">ALPHA</span>
                                         @else
@@ -730,7 +735,7 @@
                     <div class="col-md-6 mb-3"><label class="form-label">Tanggal Absensi <span class="text-danger">*</span></label><input type="date" class="form-control" id="edit_attendance_date" name="attendance_date" required></div>
                     <div class="col-md-6 mb-3"><label class="form-label">Status <span class="text-danger">*</span></label>
                         <select class="form-select" id="edit_status" name="status" required>
-                            <option value="hadir">Hadir</option><option value="skorsing">Skorsing</option><option value="terlambat">Terlambat</option><option value="izin">Izin</option><option value="sakit">Sakit</option><option value="alpha">Alpha</option>
+                            <option value="hadir">Hadir</option><option value="skorsing">Skorsing</option><option value="terlambat">Terlambat</option><option value="izin">Izin</option><option value="sakit">Sakit</option><option value="alpha">Alpha</option><option value="dinas_luar">Dinas Luar</option>
                             <option value="cuti">Cuti</option><option value="cuti_tahunan">Cuti Tahunan</option><option value="cuti_umrah">Cuti Umrah</option><option value="cuti_hamil">Cuti Hamil</option><option value="cuti_menikah">Cuti Menikah</option><option value="cuti_duka">Cuti Duka</option><option value="cuti_istri_melahirkan">Cuti Istri Melahirkan</option><option value="cuti_keguguran">Cuti Keguguran</option><option value="cuti_baptis_anak">Cuti Baptis Anak</option><option value="cuti_khitanan_anak">Cuti Khitanan Anak</option><option value="cuti_menikahkan_anak">Cuti Menikahkan Anak</option><option value="cuti_nasional">Cuti Nasional</option><option value="cuti_khusus">Cuti Khusus</option><option value="cuti_bersama">Cuti Bersama</option><option value="lembur">Lembur</option><option value="off">Off</option><option value="libur">Libur</option>
                         </select>
                     </div>
@@ -750,7 +755,7 @@
             <div class="mb-3"><label class="form-label">Karyawan</label><input type="text" class="form-control" id="req_employee_name" readonly></div>
             <div class="row"><div class="col-md-6 mb-3"><label class="form-label">Tanggal Absensi Baru <span class="text-danger">*</span></label><input type="date" class="form-control" id="req_attendance_date" name="new_attendance_date" required></div>
             <div class="col-md-6 mb-3"><label class="form-label">Status Baru <span class="text-danger">*</span></label><select class="form-select" id="req_status" name="new_status" required>
-                <option value="hadir">Hadir</option><option value="skorsing">Skorsing</option><option value="terlambat">Terlambat</option><option value="izin">Izin</option><option value="sakit">Sakit</option><option value="alpha">Alpha</option><option value="cuti">Cuti</option><option value="cuti_tahunan">Cuti Tahunan</option><option value="cuti_umrah">Cuti Umrah</option><option value="cuti_hamil">Cuti Hamil</option><option value="cuti_menikah">Cuti Menikah</option><option value="cuti_duka">Cuti Duka</option><option value="cuti_istri_melahirkan">Cuti Istri Melahirkan</option><option value="cuti_keguguran">Cuti Keguguran</option><option value="cuti_baptis_anak">Cuti Baptis Anak</option><option value="cuti_khitanan_anak">Cuti Khitanan Anak</option><option value="cuti_menikahkan_anak">Cuti Menikahkan Anak</option><option value="cuti_nasional">Cuti Nasional</option><option value="cuti_khusus">Cuti Khusus</option><option value="cuti_bersama">Cuti Bersama</option><option value="lembur">Lembur</option><option value="off">Off</option><option value="libur">Libur</option>
+                <option value="hadir">Hadir</option><option value="skorsing">Skorsing</option><option value="terlambat">Terlambat</option><option value="izin">Izin</option><option value="sakit">Sakit</option><option value="alpha">Alpha</option><option value="dinas_luar">Dinas Luar</option><option value="cuti">Cuti</option><option value="cuti_tahunan">Cuti Tahunan</option><option value="cuti_umrah">Cuti Umrah</option><option value="cuti_hamil">Cuti Hamil</option><option value="cuti_menikah">Cuti Menikah</option><option value="cuti_duka">Cuti Duka</option><option value="cuti_istri_melahirkan">Cuti Istri Melahirkan</option><option value="cuti_keguguran">Cuti Keguguran</option><option value="cuti_baptis_anak">Cuti Baptis Anak</option><option value="cuti_khitanan_anak">Cuti Khitanan Anak</option><option value="cuti_menikahkan_anak">Cuti Menikahkan Anak</option><option value="cuti_nasional">Cuti Nasional</option><option value="cuti_khusus">Cuti Khusus</option><option value="cuti_bersama">Cuti Bersama</option><option value="lembur">Lembur</option><option value="off">Off</option><option value="libur">Libur</option>
             </select></div></div>
             <div class="row" id="req_time_section"><div class="col-md-6 mb-3"><label class="form-label">Check In Baru</label><input type="time" class="form-control" id="req_check_in" name="new_check_in"></div><div class="col-md-6 mb-3"><label class="form-label">Check Out Baru</label><input type="time" class="form-control" id="req_check_out" name="new_check_out"></div></div>
             <div class="mb-3" id="req_late_minutes_section" style="display:none"><label class="form-label">Menit Terlambat</label><input type="number" class="form-control" id="req_late_minutes" readonly></div>
