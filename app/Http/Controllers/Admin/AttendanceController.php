@@ -1096,7 +1096,21 @@ class AttendanceController extends Controller
             $noLogs  = 0;
             $logIdsToUpdate      = [];
             $attendanceUpdates   = []; // [id => [field => value]] untuk batch update
+            $attendanceDate = Carbon::parse($request->date);
+            $weekStart = $attendanceDate->copy()->startOfWeek(Carbon::MONDAY)->toDateString();
+            $weekEnd = $attendanceDate->copy()->endOfWeek(Carbon::SUNDAY)->toDateString();
             $weeklyUsage = [];
+            $weeklyTotals = Attendance::query()
+                ->whereIn('employee_id', $employeeIds)
+                ->whereBetween('attendance_date', [$weekStart, $weekEnd])
+                ->whereNotNull('check_out')
+                ->whereIn('status', ['hadir', 'terlambat'])
+                ->selectRaw('employee_id, SUM(overtime_minutes) as total_minutes')
+                ->groupBy('employee_id')
+                ->pluck('total_minutes', 'employee_id');
+            foreach ($attendances as $attendance) {
+                $weeklyUsage[$attendance->employee_id . '|' . $weekStart] = (int) ($weeklyTotals[$attendance->employee_id] ?? 0);
+            }
             $calculator = app(\App\Services\OvertimeCalculator::class);
 
             foreach ($attendances as $attendance) {
@@ -1120,16 +1134,8 @@ class AttendanceController extends Controller
                 if ($employee->workSchedule && $attendance->check_in) {
                     $attendanceDate = Carbon::parse($request->date);
                     $weekKey = $employee->id . '|' . $attendanceDate->copy()->startOfWeek(Carbon::MONDAY)->toDateString();
-                    $weeklyUsedMinutes = $weeklyUsage[$weekKey] ?? (int) Attendance::query()
-                        ->where('employee_id', $employee->id)
-                        ->whereBetween('attendance_date', [
-                            $attendanceDate->copy()->startOfWeek(Carbon::MONDAY)->toDateString(),
-                            $attendanceDate->copy()->endOfWeek(Carbon::SUNDAY)->toDateString(),
-                        ])
-                        ->where('id', '!=', $attendance->id)
-                        ->whereNotNull('check_out')
-                        ->whereIn('status', ['hadir', 'terlambat'])
-                        ->sum('overtime_minutes');
+                    $weeklyUsedMinutes = $weeklyUsage[$weekKey]
+                        - ($attendance->check_out ? (int) $attendance->overtime_minutes : 0);
                     $checkInTime = Carbon::parse($request->date . ' ' . $attendance->check_in);
                     $checkOutDateTime = Carbon::parse($request->date . ' ' . $checkOutTime);
                     $overtimeMinutes = $calculator->calculate(
