@@ -677,9 +677,9 @@
                         <strong><i class='bx bx-info-circle'></i> Cara Kerja:</strong> 
                         <ul class="mb-0 mt-2">
                             <li>Mencari karyawan dengan status <strong>hadir/terlambat</strong> pada tanggal tertentu</li>
+                            <li>Hanya karyawan yang <strong>jam pulangnya masih kosong</strong> yang diproses</li>
                             <li>Mengambil jam pulang dari <strong>fingerspot logs</strong> yang di-skip (scan >= 11:30)</li>
-                            <li>Memproses ulang log tersebut sebagai check-out</li>
-                            <li><strong class="text-warning">⚠️ Data pulang yang sudah ada akan ditimpa</strong></li>
+                            <li>Karyawan tanpa log fingerspot <strong>dilewati</strong> (tidak diubah)</li>
                         </ul>
                         <small class="text-muted">Berguna untuk hari setengah hari / pulang lebih awal atau reprocess ulang.</small>
                     </div>
@@ -688,6 +688,11 @@
                         <input type="date" class="form-control" id="bulk_checkout_date"
                             value="{{ date('Y-m-d') }}" required>
                         <small class="text-muted">Sistem akan cari fingerspot logs yang di-skip (scan >= 11:30) pada tanggal ini.</small>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Filter Aktif</label>
+                        <div id="bulk_checkout_filters" class="d-flex flex-wrap gap-1"></div>
+                        <small class="text-muted">Hanya karyawan yang sesuai filter halaman (cari/status/departemen/sub departemen) yang diproses.</small>
                     </div>
                     <div class="mb-3">
                         <label class="form-label">Catatan <small class="text-muted">(opsional)</small></label>
@@ -1680,9 +1685,35 @@
             });
 
             // Bulk Check-Out Handler
+            const collectBulkFilters = () => {
+                const filters = {};
+                const form = document.getElementById('filterForm');
+                if (form) {
+                    new FormData(form).forEach((value, key) => {
+                        if (value !== '' && !['date_from', 'date_to', 'per_page'].includes(key)) {
+                            filters[key] = value;
+                        }
+                    });
+                }
+                return filters;
+            };
+
+            const renderBulkFilters = (filters) => {
+                const labels = { search: 'Cari', status: 'Status', department: 'Departemen', sub_department: 'Sub Departemen' };
+                const chips = Object.keys(filters).map(key =>
+                    `<span class="badge bg-label-info">${labels[key] || key}: ${$('<i>').text(filters[key]).html()}</span>`
+                );
+                return chips.length ? chips.join(' ') : '<span class="badge bg-label-secondary">Semua karyawan hadir/terlambat</span>';
+            };
+
+            $('#bulkCheckoutModal').on('show.bs.modal', function() {
+                $('#bulk_checkout_filters').html(renderBulkFilters(collectBulkFilters()));
+            });
+
             $('#saveBulkCheckout').on('click', function() {
                 const date  = $('#bulk_checkout_date').val();
                 const notes = $('#bulk_checkout_notes').val();
+                const filters = collectBulkFilters();
 
                 if (!date) {
                     Swal.fire('Peringatan', 'Pilih tanggal terlebih dahulu.', 'warning');
@@ -1691,7 +1722,9 @@
 
                 Swal.fire({
                     title: 'Proses dari Fingerspot?',
-                    html: `Memproses jam pulang dari <strong>fingerspot logs yang di-skip</strong> pada tanggal <strong>${date}</strong>.<br><small class="text-muted">Proses ini mungkin memakan waktu beberapa saat...</small>`,
+                    html: `Memproses jam pulang dari <strong>fingerspot logs yang di-skip</strong> pada tanggal <strong>${date}</strong>.<br>
+                           Filter: ${renderBulkFilters(filters)}<br>
+                           <small class="text-muted">Hanya karyawan dengan jam pulang kosong yang diproses; yang lain dilewati.</small>`,
                     icon: 'question',
                     showCancelButton: true,
                     confirmButtonText: 'Ya, Proses',
@@ -1716,7 +1749,7 @@
                         method: 'POST',
                         contentType: 'application/json',
                         headers: { 'X-CSRF-TOKEN': '{{ csrf_token() }}' },
-                        data: JSON.stringify({ date, notes: notes || null }),
+                        data: JSON.stringify({ date, notes: notes || null, ...filters }),
                         success: function(res) {
                             const pollStartedAt = Date.now();
                             const pollStatus = () => {

@@ -21,6 +21,7 @@ class ProcessBulkCheckOut implements ShouldQueue
         public int $exportFileId,
         public string $date,
         public ?string $notes,
+        public array $filters = [],
     ) {}
 
     public function handle(AttendanceController $controller): void
@@ -38,7 +39,7 @@ class ProcessBulkCheckOut implements ShouldQueue
         $record->update(['status' => 'processing']);
 
         try {
-            $result = $controller->processBulkCheckOut($this->date, $this->notes);
+            $result = $controller->processBulkCheckOut($this->date, $this->notes, $this->filters);
             $record->update(['status' => 'done', 'result' => $result]);
         } catch (\Throwable $exception) {
             $record->update(['status' => 'failed', 'error' => mb_substr($exception->getMessage(), 0, 2000)]);

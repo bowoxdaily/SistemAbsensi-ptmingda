@@ -1045,8 +1045,12 @@ class AttendanceController extends Controller
     public function bulkCheckOut(Request $request)
     {
         $validator = Validator::make($request->all(), [
-            'date'  => 'required|date',
-            'notes' => 'nullable|string|max:500',
+            'date'            => 'required|date',
+            'notes'           => 'nullable|string|max:500',
+            'search'          => 'nullable|string|max:100',
+            'status'          => 'nullable|string|max:50',
+            'department'      => 'nullable|integer',
+            'sub_department'  => 'nullable|integer',
         ]);
 
         if ($validator->fails()) {
@@ -1058,6 +1062,13 @@ class AttendanceController extends Controller
         }
 
         try {
+            // Hanya karyawan yang cocok filter aktif halaman yang diproses.
+            $filters = array_filter(
+                $request->only(['search', 'status', 'department', 'sub_department']),
+                fn ($value) => $value !== null && $value !== ''
+            );
+            $filename = self::bulkCheckoutKey($request->date, $filters);
+
             // Basi > 10 menit (worker mati / job nyangkut) dianggap gagal agar user bisa retry.
             ExportFile::where('user_id', auth()->id())
                 ->where('type', 'bulk_checkout')
@@ -1067,7 +1078,7 @@ class AttendanceController extends Controller
 
             $existing = ExportFile::where('user_id', auth()->id())
                 ->where('type', 'bulk_checkout')
-                ->where('filename', 'bulk-checkout-' . $request->date)
+                ->where('filename', $filename)
                 ->whereIn('status', ['pending', 'processing'])
                 ->latest()
                 ->first();
@@ -1079,11 +1090,11 @@ class AttendanceController extends Controller
             $job = ExportFile::create([
                 'user_id' => auth()->id(),
                 'type' => 'bulk_checkout',
-                'filename' => 'bulk-checkout-' . $request->date,
+                'filename' => $filename,
                 'status' => 'pending',
             ]);
 
-            ProcessBulkCheckOut::dispatch($job->id, $request->date, $request->notes);
+            ProcessBulkCheckOut::dispatch($job->id, $request->date, $request->notes, $filters);
 
             return response()->json(['success' => true, 'job_id' => $job->id, 'status' => 'pending'], 202);
         } catch (\Throwable $e) {
@@ -1111,25 +1122,66 @@ class AttendanceController extends Controller
         ]);
     }
 
-    public function processBulkCheckOut(string $date, ?string $notes): array
+    /**
+     * Kunci job bulk pulang: tanggal + fingerprint filter aktif.
+     * Tanpa filter hasilnya sama seperti sebelumnya ('bulk-checkout-YYYY-MM-DD').
+     */
+    public static function bulkCheckoutKey(string $date, array $filters): string
     {
+        return 'bulk-checkout-' . $date . ($filters ? '-' . substr(md5(json_encode($filters)), 0, 8) : '');
+    }
+
+    public function processBulkCheckOut(string $date, ?string $notes, array $filters = []): array
+    {
+        // Normalisasi agar range scan_time selalu format 'Y-m-d H:i:s'.
+        $date = Carbon::parse($date)->toDateString();
+
+        // Status di luar hadir/terlambat tidak relevan untuk proses pulang.
+        if (!empty($filters['status']) && !in_array($filters['status'], ['hadir', 'terlambat'], true)) {
+            throw new \RuntimeException(
+                'Filter status "' . $filters['status'] . '" tidak bisa diproses bulk pulang (hanya hadir/terlambat).'
+            );
+        }
+
         // Get all attendances on specified date
         $attendances = Attendance::with(['employee.workSchedule', 'employee.position'])
-                ->whereDate('attendance_date', $date)
+                // whereDate() membungkus kolom dengan DATE() sehingga index att_date_idx tidak terpakai
+                ->where('attendance_date', $date)
                 ->whereIn('status', ['hadir', 'terlambat'])
+                // Hanya jam pulang kosong. NULL & '' dianggap kosong; '00:00:00' dianggap sudah terisi.
+                ->where(function ($q) {
+                    $q->whereNull('check_out')->orWhere('check_out', '');
+                })
+                ->when(!empty($filters['status']), fn ($q) => $q->where('status', $filters['status']))
+                ->when(!empty($filters['search']), fn ($q) => $q->whereHas('employee', fn ($e) => $e
+                    ->where('name', 'like', "%{$filters['search']}%")
+                    ->orWhere('employee_code', 'like', "%{$filters['search']}%")))
+                ->when(!empty($filters['department']), fn ($q) => $q->whereHas(
+                    'employee',
+                    fn ($e) => $e->where('department_id', $filters['department'])
+                ))
+                ->when(!empty($filters['sub_department']), fn ($q) => $q->whereHas(
+                    'employee',
+                    fn ($e) => $e->where('sub_department_id', $filters['sub_department'])
+                ))
                 ->get();
 
             if ($attendances->isEmpty()) {
-                throw new \RuntimeException('Tidak ada karyawan dengan status hadir/terlambat pada tanggal tersebut.');
+                return [
+                    'message' => 'Tidak ada karyawan hadir/terlambat dengan jam pulang kosong pada tanggal/filter tersebut.',
+                    'updated' => 0,
+                    'no_logs' => 0,
+                ];
             }
 
             // OPTIMIZATION: Get all employee IDs
             $employeeIds = $attendances->pluck('employee.id')->filter()->unique()->toArray();
             
-            // OPTIMIZATION: Batch query - get all fingerspot logs at once
+            // OPTIMIZATION: Batch query - get all fingerspot logs at once.
+            // Wajib pakai range scan_time (bukan whereDate/whereTime) agar index fl_scan_time_idx terpakai;
+            // whereDate(DATE(scan_time)) mematikan index dan memindai jutaan baris (6,4 juta log = >8 menit).
             $fingerspotLogs = \App\Models\FingerspotLog::whereIn('employee_id', $employeeIds)
-                ->whereDate('scan_time', $date)
-                ->whereTime('scan_time', '>=', '11:30:00')
+                ->whereBetween('scan_time', [$date . ' 11:30:00', $date . ' 23:59:59'])
                 ->where('process_status', 'skipped')
                 ->where(function($q) {
                     $q->where('process_message', 'like', '%work hours%')
@@ -1184,8 +1236,8 @@ class AttendanceController extends Controller
                 $overtimeMinutes = 0;
                 if ($employee->workSchedule && $attendance->check_in) {
                     $weekKey = $employee->id . '|' . $attendanceDate->copy()->startOfWeek(Carbon::MONDAY)->toDateString();
-                    $weeklyUsedMinutes = $weeklyUsage[$weekKey]
-                        - ($attendance->check_out ? (int) $attendance->overtime_minutes : 0);
+                    // check_out di query ini pasti kosong, jadi lembur tanggal ini belum pernah dihitung.
+                    $weeklyUsedMinutes = (int) ($weeklyUsage[$weekKey] ?? 0);
                     $checkInTime = Carbon::parse($date . ' ' . $attendance->check_in);
                     $checkOutDateTime = Carbon::parse($date . ' ' . $checkOutTime);
                     $overtimeMinutes = $calculator->calculate(
@@ -1220,45 +1272,49 @@ class AttendanceController extends Controller
             // Sebelumnya: N closure + N UPDATE query (misal 300 karyawan = 300 queries UPDATE).
             // Sesudah: 1 query UPDATE tunggal dengan CASE/WHEN untuk semua attendance sekaligus.
             if (!empty($attendanceUpdates)) {
-                $ids           = array_keys($attendanceUpdates);
-                $cases = [
-                    'check_out' => 'CASE id',
-                    'photo_out' => 'CASE id',
-                    'overtime_minutes' => 'CASE id',
-                    'overtime_category' => 'CASE id',
-                    'notes' => 'CASE id',
-                ];
-                $bindings = [];
+                $updatedIds    = array_keys($attendanceUpdates);
 
-                foreach ($cases as $field => &$case) {
-                    foreach ($attendanceUpdates as $attId => $fields) {
-                        $case .= ' WHEN ? THEN ?';
-                        $bindings[] = $attId;
-                        $bindings[] = $fields[$field];
+                // Chunk per 500 id supaya jumlah binding & lock baris tidak meledak saat karyawan banyak.
+                foreach (array_chunk($attendanceUpdates, 500, true) as $chunk) {
+                    $ids           = array_keys($chunk);
+                    $cases = [
+                        'check_out' => 'CASE id',
+                        'photo_out' => 'CASE id',
+                        'overtime_minutes' => 'CASE id',
+                        'overtime_category' => 'CASE id',
+                        'notes' => 'CASE id',
+                    ];
+                    $bindings = [];
+
+                    foreach ($cases as $field => &$case) {
+                        foreach ($chunk as $attId => $fields) {
+                            $case .= ' WHEN ? THEN ?';
+                            $bindings[] = $attId;
+                            $bindings[] = $fields[$field];
+                        }
+                        $case .= ' END';
                     }
-                    $case .= ' END';
+                    unset($case);
+
+                    $placeholders = implode(',', array_fill(0, count($ids), '?'));
+
+                    \Illuminate\Support\Facades\DB::statement(
+                        "UPDATE attendances
+                         SET check_out = {$cases['check_out']},
+                             photo_out = {$cases['photo_out']},
+                             overtime_minutes = {$cases['overtime_minutes']},
+                             overtime_category = {$cases['overtime_category']},
+                             notes = {$cases['notes']}
+                         WHERE id IN ({$placeholders})",
+                        array_merge($bindings, $ids)
+                    );
                 }
-                unset($case);
-
-                $placeholders = implode(',', array_fill(0, count($ids), '?'));
-                $bindings     = array_merge($bindings, $ids);
-
-                \Illuminate\Support\Facades\DB::statement(
-                    "UPDATE attendances
-                     SET check_out = {$cases['check_out']},
-                         photo_out = {$cases['photo_out']},
-                         overtime_minutes = {$cases['overtime_minutes']},
-                         overtime_category = {$cases['overtime_category']},
-                         notes = {$cases['notes']}
-                     WHERE id IN ({$placeholders})",
-                    $bindings
-                );
 
                 // Karena kita melewati Observer, invalidasi cache monthly summary secara manual
                 // agar dashboard Rekapitulasi tidak menampilkan data stale.
                 $checkoutDate = \Carbon\Carbon::parse($date);
                 $affectedEmpIds = $attendances
-                    ->whereIn('id', $ids)
+                    ->whereIn('id', $updatedIds)
                     ->pluck('employee_id')
                     ->unique();
 
@@ -1279,12 +1335,16 @@ class AttendanceController extends Controller
             }
 
             if ($updated === 0) {
-                throw new \RuntimeException("Tidak ada data fingerspot yang bisa diproses. Karyawan tanpa log fingerspot (setelah jam 11:30): {$noLogs}");
+                return [
+                    'message' => "Tidak ada data yang diproses. {$noLogs} karyawan tidak punya log fingerspot yang di-skip setelah jam 11:30 (dilewati).",
+                    'updated' => 0,
+                    'no_logs' => $noLogs,
+                ];
             }
 
             return [
-                'message' => "Berhasil memproses {$updated} karyawan dari fingerspot logs (data pulang yang sudah ada akan ditimpa)." .
-                    ($noLogs > 0 ? " ({$noLogs} karyawan tidak ada log fingerspot yang di-skip setelah jam 11:30)" : ''),
+                'message' => "Berhasil memproses {$updated} karyawan dari fingerspot logs." .
+                    ($noLogs > 0 ? " {$noLogs} karyawan dilewati karena tidak ada log fingerspot." : ''),
                 'updated' => $updated,
                 'no_logs' => $noLogs,
             ];
