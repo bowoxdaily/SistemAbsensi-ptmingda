@@ -7,6 +7,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class ExportFile extends Model
 {
+    protected $casts = ['result' => 'array'];
+
     protected $fillable = [
         'user_id',
         'type',
@@ -15,6 +17,7 @@ class ExportFile extends Model
         'disk',
         'status',
         'error',
+        'result',
     ];
 
     public function user(): BelongsTo

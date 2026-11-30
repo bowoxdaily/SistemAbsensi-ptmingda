@@ -1703,7 +1703,7 @@
                     // Show processing indicator
                     Swal.fire({
                         title: 'Memproses...',
-                        html: 'Sedang memproses data dari fingerspot. Mohon tunggu...',
+                        html: 'Menyiapkan proses data Fingerspot...',
                         allowOutsideClick: false,
                         allowEscapeKey: false,
                         didOpen: () => {
@@ -1717,24 +1717,38 @@
                         contentType: 'application/json',
                         headers: { 'X-CSRF-TOKEN': '{{ csrf_token() }}' },
                         data: JSON.stringify({ date, notes: notes || null }),
-                        timeout: 300000, // 5 minutes timeout (increased from default 30s)
                         success: function(res) {
-                            bootstrap.Modal.getInstance(document.getElementById('bulkCheckoutModal')).hide();
-                            Swal.fire({
-                                icon: 'success',
-                                title: 'Berhasil!',
-                                html: res.message,
-                                confirmButtonText: 'OK'
-                            }).then(() => window.location.reload());
+                            const pollStartedAt = Date.now();
+                            const pollStatus = () => {
+                                if (Date.now() - pollStartedAt > 600000) {
+                                    Swal.fire('Masih diproses', 'Proses masih berjalan di server. Muat ulang halaman beberapa saat lagi untuk memeriksa hasil.', 'info');
+                                    return;
+                                }
+                                $.get(`/api/admin/attendance/bulk-checkout/${res.job_id}/status`)
+                                .done(function(status) {
+                                    if (status.status === 'pending' || status.status === 'processing') {
+                                        setTimeout(pollStatus, 2000);
+                                        return;
+                                    }
+
+                                    if (status.status === 'done') {
+                                        bootstrap.Modal.getInstance(document.getElementById('bulkCheckoutModal')).hide();
+                                        Swal.fire({ icon: 'success', title: 'Berhasil!', html: status.result?.message ?? 'Proses selesai.', confirmButtonText: 'OK' })
+                                            .then(() => window.location.reload());
+                                        return;
+                                    }
+
+                                    Swal.fire('Gagal!', status.message || 'Proses bulk pulang gagal.', 'error');
+                                })
+                                .fail(function() { setTimeout(pollStatus, 5000); });
+                            };
+
+                            pollStatus();
                         },
                         error: function(xhr) {
                             let errorMsg = 'Terjadi kesalahan';
                             
-                            if (xhr.status === 408 || xhr.statusText === 'timeout') {
-                                errorMsg = 'Request timeout. Proses memakan waktu terlalu lama. Silakan coba lagi atau hubungi administrator.';
-                            } else if (xhr.status === 504) {
-                                errorMsg = 'Gateway timeout. Server membutuhkan waktu lebih lama dari biasanya. Silakan refresh halaman untuk melihat hasil.';
-                            } else if (xhr.responseJSON?.message) {
+                            if (xhr.responseJSON?.message) {
                                 errorMsg = xhr.responseJSON.message;
                             }
                             

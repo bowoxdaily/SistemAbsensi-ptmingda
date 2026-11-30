@@ -4,7 +4,9 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Jobs\SendAlphaNotificationEmailJob;
+use App\Jobs\ProcessBulkCheckOut;
 use App\Models\Attendance;
+use App\Models\ExportFile;
 use App\Models\Karyawans;
 use App\Models\WhatsAppSetting;
 use App\Models\WorkSchedule;
@@ -1042,9 +1044,6 @@ class AttendanceController extends Controller
      */
     public function bulkCheckOut(Request $request)
     {
-        // Increase execution time for bulk operation
-        set_time_limit(300); // 5 minutes max
-        
         $validator = Validator::make($request->all(), [
             'date'  => 'required|date',
             'notes' => 'nullable|string|max:500',
@@ -1059,17 +1058,69 @@ class AttendanceController extends Controller
         }
 
         try {
-            // Get all attendances on specified date
-            $attendances = Attendance::with(['employee.workSchedule', 'employee.position'])
-                ->whereDate('attendance_date', $request->date)
+            // Basi > 10 menit (worker mati / job nyangkut) dianggap gagal agar user bisa retry.
+            ExportFile::where('user_id', auth()->id())
+                ->where('type', 'bulk_checkout')
+                ->whereIn('status', ['pending', 'processing'])
+                ->where('created_at', '<', now()->subMinutes(10))
+                ->update(['status' => 'failed', 'error' => 'Job basi: tidak diproses worker dalam 10 menit.']);
+
+            $existing = ExportFile::where('user_id', auth()->id())
+                ->where('type', 'bulk_checkout')
+                ->where('filename', 'bulk-checkout-' . $request->date)
+                ->whereIn('status', ['pending', 'processing'])
+                ->latest()
+                ->first();
+
+            if ($existing) {
+                return response()->json(['success' => true, 'job_id' => $existing->id, 'status' => $existing->status]);
+            }
+
+            $job = ExportFile::create([
+                'user_id' => auth()->id(),
+                'type' => 'bulk_checkout',
+                'filename' => 'bulk-checkout-' . $request->date,
+                'status' => 'pending',
+            ]);
+
+            ProcessBulkCheckOut::dispatch($job->id, $request->date, $request->notes);
+
+            return response()->json(['success' => true, 'job_id' => $job->id, 'status' => 'pending'], 202);
+        } catch (\Throwable $e) {
+            return response()->json(['success' => false, 'message' => 'Gagal memulai bulk check-out: ' . $e->getMessage()], 500);
+        }
+    }
+
+    public function bulkCheckOutStatus(ExportFile $exportFile)
+    {
+        abort_unless((int) $exportFile->user_id === (int) auth()->id() && $exportFile->type === 'bulk_checkout', 404);
+
+        // Job hilang dari Redis / worker mati: jangan biarkan UI polling sampai timeout.
+        if (in_array($exportFile->status, ['pending', 'processing'], true)
+            && $exportFile->created_at < now()->subMinutes(10)) {
+            $exportFile->update([
+                'status' => 'failed',
+                'error'  => 'Job basi: tidak diproses worker dalam 10 menit.',
+            ]);
+        }
+
+        return response()->json([
+            'status' => $exportFile->status,
+            'message' => $exportFile->error,
+            'result' => $exportFile->result,
+        ]);
+    }
+
+    public function processBulkCheckOut(string $date, ?string $notes): array
+    {
+        // Get all attendances on specified date
+        $attendances = Attendance::with(['employee.workSchedule', 'employee.position'])
+                ->whereDate('attendance_date', $date)
                 ->whereIn('status', ['hadir', 'terlambat'])
                 ->get();
 
             if ($attendances->isEmpty()) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Tidak ada karyawan dengan status hadir/terlambat pada tanggal tersebut.',
-                ], 422);
+                throw new \RuntimeException('Tidak ada karyawan dengan status hadir/terlambat pada tanggal tersebut.');
             }
 
             // OPTIMIZATION: Get all employee IDs
@@ -1077,7 +1128,7 @@ class AttendanceController extends Controller
             
             // OPTIMIZATION: Batch query - get all fingerspot logs at once
             $fingerspotLogs = \App\Models\FingerspotLog::whereIn('employee_id', $employeeIds)
-                ->whereDate('scan_time', $request->date)
+                ->whereDate('scan_time', $date)
                 ->whereTime('scan_time', '>=', '11:30:00')
                 ->where('process_status', 'skipped')
                 ->where(function($q) {
@@ -1096,7 +1147,7 @@ class AttendanceController extends Controller
             $noLogs  = 0;
             $logIdsToUpdate      = [];
             $attendanceUpdates   = []; // [id => [field => value]] untuk batch update
-            $attendanceDate = Carbon::parse($request->date);
+            $attendanceDate = Carbon::parse($date);
             $weekStart = $attendanceDate->copy()->startOfWeek(Carbon::MONDAY)->toDateString();
             $weekEnd = $attendanceDate->copy()->endOfWeek(Carbon::SUNDAY)->toDateString();
             $weeklyUsage = [];
@@ -1125,19 +1176,18 @@ class AttendanceController extends Controller
                 }
 
                 $checkOutTime = \Carbon\Carbon::parse($log->scan_time)->format('H:i:s');
-                $notes = $attendance->notes;
-                if ($request->notes) {
-                    $notes = ($notes ? $notes . ' | ' : '') . $request->notes;
+                $attendanceNotes = $attendance->notes;
+                if ($notes) {
+                    $attendanceNotes = ($attendanceNotes ? $attendanceNotes . ' | ' : '') . $notes;
                 }
 
                 $overtimeMinutes = 0;
                 if ($employee->workSchedule && $attendance->check_in) {
-                    $attendanceDate = Carbon::parse($request->date);
                     $weekKey = $employee->id . '|' . $attendanceDate->copy()->startOfWeek(Carbon::MONDAY)->toDateString();
                     $weeklyUsedMinutes = $weeklyUsage[$weekKey]
                         - ($attendance->check_out ? (int) $attendance->overtime_minutes : 0);
-                    $checkInTime = Carbon::parse($request->date . ' ' . $attendance->check_in);
-                    $checkOutDateTime = Carbon::parse($request->date . ' ' . $checkOutTime);
+                    $checkInTime = Carbon::parse($date . ' ' . $attendance->check_in);
+                    $checkOutDateTime = Carbon::parse($date . ' ' . $checkOutTime);
                     $overtimeMinutes = $calculator->calculate(
                         $attendance,
                         $attendanceDate,
@@ -1158,7 +1208,7 @@ class AttendanceController extends Controller
                     'photo_out'        => $log->photo_url,
                     'overtime_minutes' => $overtimeMinutes,
                     'overtime_category' => $calculator->categoryForMinutes($overtimeMinutes),
-                    'notes'            => $notes,
+                    'notes'            => $attendanceNotes,
                 ];
 
                 $logIdsToUpdate[] = $log->id;
@@ -1206,7 +1256,7 @@ class AttendanceController extends Controller
 
                 // Karena kita melewati Observer, invalidasi cache monthly summary secara manual
                 // agar dashboard Rekapitulasi tidak menampilkan data stale.
-                $checkoutDate = \Carbon\Carbon::parse($request->date);
+                $checkoutDate = \Carbon\Carbon::parse($date);
                 $affectedEmpIds = $attendances
                     ->whereIn('id', $ids)
                     ->pluck('employee_id')
@@ -1229,25 +1279,15 @@ class AttendanceController extends Controller
             }
 
             if ($updated === 0) {
-                return response()->json([
-                    'success' => false,
-                    'message' => "Tidak ada data fingerspot yang bisa diproses. Karyawan tanpa log fingerspot (setelah jam 11:30): {$noLogs}",
-                ], 422);
+                throw new \RuntimeException("Tidak ada data fingerspot yang bisa diproses. Karyawan tanpa log fingerspot (setelah jam 11:30): {$noLogs}");
             }
 
-            return response()->json([
-                'success' => true,
-                'message' => "Berhasil memproses {$updated} karyawan dari fingerspot logs (data pulang yang sudah ada akan ditimpa)." . 
-                             ($noLogs > 0 ? " ({$noLogs} karyawan tidak ada log fingerspot yang di-skip setelah jam 11:30)" : ""),
-                'data'    => ['updated' => $updated, 'no_logs' => $noLogs],
-            ]);
-
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Gagal bulk check-out: ' . $e->getMessage()
-            ], 500);
-        }
+            return [
+                'message' => "Berhasil memproses {$updated} karyawan dari fingerspot logs (data pulang yang sudah ada akan ditimpa)." .
+                    ($noLogs > 0 ? " ({$noLogs} karyawan tidak ada log fingerspot yang di-skip setelah jam 11:30)" : ''),
+                'updated' => $updated,
+                'no_logs' => $noLogs,
+            ];
     }
 
     /**
