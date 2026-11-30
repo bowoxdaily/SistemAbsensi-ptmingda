@@ -72,6 +72,7 @@
                                             <option value="lembur">Lembur</option>
                                             <option value="izin">Izin</option>
                                             <option value="sakit">Sakit</option>
+                                            <option value="skorsing">Skorsing</option>
                                             <option value="cuti_menikah">Cuti Menikah</option>
                                             <option value="cuti_duka">Cuti Duka</option>
                                             <option value="cuti_hamil">Cuti Hamil</option>
