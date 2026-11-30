@@ -45,7 +45,10 @@ class RebuildAttendanceSummary extends Command
                     'updated_at' => now(),
                 ];
             }
-            $summaryStatus = in_array($att->status, ['cuti_tahunan', 'cuti_umrah', 'cuti_hamil'], true) ? 'cuti' : $att->status;
+            // Semua cuti pribadi masuk kolom `cuti`; `cuti_bersama` punya kolom sendiri.
+            $summaryStatus = (str_starts_with($att->status, 'cuti_') && $att->status !== 'cuti_bersama')
+                ? 'cuti'
+                : $att->status;
             if (array_key_exists($summaryStatus, $summaries[$att->employee_id])) {
                 $summaries[$att->employee_id][$summaryStatus] += $att->total;
             }

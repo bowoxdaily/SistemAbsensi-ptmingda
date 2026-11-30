@@ -180,6 +180,7 @@ Route::middleware(['web', 'auth', 'viewer'])->prefix('admin/attendance')->group(
 
 // Admin Attendance API - Write (admin/manager only)
 Route::middleware(['web', 'auth', 'admin'])->prefix('admin/attendance')->group(function () {
+    Route::post('/bulk-status', [AttendanceController::class, 'bulkStatus']);
     Route::post('/bulk-checkout', [AttendanceController::class, 'bulkCheckOut']);
     Route::get('/bulk-checkout/{exportFile}/status', [AttendanceController::class, 'bulkCheckOutStatus']);
     Route::put('/{id}', [AttendanceController::class, 'update']);

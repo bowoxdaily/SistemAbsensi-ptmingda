@@ -76,7 +76,6 @@
                                             <option value="cuti_duka">Cuti Duka</option>
                                             <option value="cuti_hamil">Cuti Hamil</option>
                                             <option value="cuti_istri_melahirkan">Cuti Istri Melahirkan</option>
-                                            <option value="cuti_tahunan">Cuti Tahunan</option>
                                             <option value="cuti_keguguran">Cuti Keguguran</option>
                                             <option value="cuti_baptis_anak">Cuti Baptis Anak</option>
                                             <option value="cuti_khitanan_anak">Cuti Khitanan Anak</option>
@@ -85,7 +84,6 @@
                                             <option value="cuti">Cuti</option>
                                             <option value="cuti_tahunan">Cuti Tahunan</option>
                                             <option value="cuti_umrah">Cuti Umrah</option>
-                                    <option value="cuti_hamil">Cuti Hamil</option>
                                             <option value="cuti_khusus">Cuti Khusus</option>
                                             <option value="cuti_bersama">Cuti Bersama</option>
                                             <option value="off">Off</option>
@@ -108,6 +106,11 @@
                                                 Jam Sekarang
                                             </button>
                                         </div>
+                                    </div>
+                                    <div class="mb-3" id="dateRangeSection" style="display: none;">
+                                        <label class="form-label">Sampai Tanggal (opsional)</label>
+                                        <input type="date" class="form-control" id="attendanceEndDate" />
+                                        <div class="form-text">Isi untuk input beberapa hari sekaligus (mis. cuti hamil). Sabtu/Minggu, libur nasional, dan absensi yang sudah terisi dilewati.</div>
                                     </div>
                                     <div class="mb-3">
                                         <label class="form-label">Catatan</label>
@@ -191,6 +194,7 @@
                         <ol class="mb-0">
                             <li>Pilih nama karyawan dari dropdown</li>
                             <li>Pilih tanggal absensi (default: hari ini)</li>
+                            <li>Isi "Sampai Tanggal" untuk input beberapa hari sekaligus (mis. cuti hamil)</li>
                             <li>Data karyawan akan ditampilkan secara otomatis</li>
                             <li>Klik tombol "Check In" untuk masuk</li>
                             <li>Klik tombol "Check Out" untuk pulang</li>
@@ -318,10 +322,13 @@
                 if (statusesWithCheckIn.includes(status)) {
                     timeSection.style.display = 'flex';
                     timeInput.required = true;
+                    document.getElementById('dateRangeSection').style.display = 'none';
+                    document.getElementById('attendanceEndDate').value = '';
                 } else {
                     timeSection.style.display = 'none';
                     timeInput.required = false;
                     timeInput.value = ''; // Clear the value
+                    document.getElementById('dateRangeSection').style.display = 'block';
                 }
             });
 
@@ -513,18 +520,17 @@
                             document.getElementById('checkInForm').style.display = 'none';
                             document.getElementById('checkOutForm').style.display = 'none';
                         } else if (att.check_in || att.status) {
-                            // Sudah ada data absensi (check-in atau status sudah tercatat)
-                            // Jika status bukan hadir/terlambat/lembur, tidak perlu form check-out
-                            const statusesWithoutCheckOut = ['alpha', 'cuti', 'cuti_tahunan', 'cuti_umrah', 'cuti_hamil', 'sakit', 'izin', 'cuti_khusus', 'cuti_bersama', 'off', 'libur', 'dinas_luar'];
+                            // Hanya status berjam yang butuh check-out.
+                            const statusesWithCheckOut = ['hadir', 'terlambat', 'lembur'];
+                            const currentStatus = (att.status || '').toLowerCase();
 
-                            if (statusesWithoutCheckOut.includes(att.status.toLowerCase())) {
-                                // Status tanpa check-out, sembunyikan semua form
-                                document.getElementById('checkInForm').style.display = 'none';
-                                document.getElementById('checkOutForm').style.display = 'none';
-                            } else {
-                                // Status hadir/terlambat/lembur, tampilkan form check-out
+                            if (statusesWithCheckOut.includes(currentStatus)) {
                                 document.getElementById('checkInForm').style.display = 'none';
                                 document.getElementById('checkOutForm').style.display = 'block';
+                            } else {
+                                // Cuti/izin/sakit/alpha/libur/dll tidak perlu check-out.
+                                document.getElementById('checkInForm').style.display = 'none';
+                                document.getElementById('checkOutForm').style.display = 'none';
                             }
                         } else {
                             // Belum check-in, tampilkan form check-in
@@ -548,6 +554,10 @@
                         // Show time section for default 'hadir'
                         const timeSection = document.getElementById('checkInTimeSection');
                         timeSection.style.display = 'flex';
+
+                        // Reset input rentang tanggal
+                        document.getElementById('dateRangeSection').style.display = 'none';
+                        document.getElementById('attendanceEndDate').value = '';
                     }
                 } catch (error) {
                     console.error('Error checking attendance:', error);
@@ -556,6 +566,45 @@
                     document.getElementById('checkInForm').style.display = 'block';
                     document.getElementById('checkOutForm').style.display = 'none';
                     document.getElementById('statusToday').style.display = 'none';
+                }
+            }
+
+            // Simpan status untuk rentang tanggal
+            async function submitBulkStatus(status, endDate) {
+                try {
+                    const response = await fetch('/api/admin/attendance/bulk-status', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content
+                        },
+                        body: JSON.stringify({
+                            employee_id: selectedEmployeeId,
+                            start_date: selectedDate,
+                            end_date: endDate,
+                            status: status,
+                            notes: document.getElementById('checkInNotes').value
+                        })
+                    });
+
+                    const result = await response.json();
+
+                    if (result.success) {
+                        toastr.success(result.message);
+                        document.getElementById('checkInNotes').value = '';
+                        document.getElementById('attendanceEndDate').value = '';
+
+                        // Kunci status seperti jalur simpan harian.
+                        document.getElementById('attendanceStatus').disabled = true;
+                        document.getElementById('statusLockedAlert').style.display = 'block';
+
+                        checkAttendanceByDate();
+                    } else {
+                        Swal.fire('Error', result.message || 'Gagal menyimpan absensi', 'error');
+                    }
+                } catch (error) {
+                    console.error('Bulk status error:', error);
+                    Swal.fire('Error', 'Gagal menyimpan absensi: ' + error.message, 'error');
                 }
             }
 
@@ -574,6 +623,18 @@
                 if (statusesRequiringTime.includes(status) && !checkInTime) {
                     Swal.fire('Error', 'Masukkan jam check in terlebih dahulu', 'error');
                     return;
+                }
+
+                const endDate = document.getElementById('attendanceEndDate').value;
+                if (endDate) {
+                    if (endDate < selectedDate) {
+                        Swal.fire('Error', 'Tanggal selesai tidak boleh sebelum tanggal mulai', 'error');
+                        return;
+                    }
+                    if (endDate > selectedDate) {
+                        await submitBulkStatus(status, endDate);
+                        return;
+                    }
                 }
 
                 try {

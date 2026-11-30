@@ -203,8 +203,11 @@ class AttendanceController extends Controller
 
             // Check if employee is on leave, sick, or has permission today
             if ($existingAttendance) {
-                $blockedStatuses = ['cuti', 'leave', 'izin', 'sick', 'sakit', 'alpha', 'absent'];
-                if (in_array(strtolower($existingAttendance->status), $blockedStatuses)) {
+                $blockedStatuses = ['leave', 'izin', 'sick', 'sakit', 'alpha', 'absent'];
+                $currentStatus = strtolower((string) $existingAttendance->status);
+
+                // Semua cuti (cuti, cuti_tahunan, cuti_hamil, dst) memblokir check-in mandiri.
+                if (str_starts_with($currentStatus, 'cuti') || in_array($currentStatus, $blockedStatuses, true)) {
                     return response()->json([
                         'success' => false,
                         'message' => 'Anda tidak dapat melakukan check-in karena sedang dalam status: ' . strtoupper($existingAttendance->status)

@@ -7,6 +7,7 @@ use App\Jobs\SendAlphaNotificationEmailJob;
 use App\Jobs\ProcessBulkCheckOut;
 use App\Models\Attendance;
 use App\Models\ExportFile;
+use App\Models\Holiday;
 use App\Models\Karyawans;
 use App\Models\WhatsAppSetting;
 use App\Models\WorkSchedule;
@@ -749,6 +750,116 @@ class AttendanceController extends Controller
                 'message' => 'Gagal menyimpan data absensi: ' . $e->getMessage()
             ], 500);
         }
+    }
+
+    /**
+     * Simpan satu status absensi untuk rentang tanggal (mis. cuti hamil 3 bulan).
+     */
+    public function bulkStatus(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'employee_id' => 'required|exists:employees,id',
+            'start_date' => 'required|date',
+            'end_date' => 'required|date|after_or_equal:start_date',
+            'status' => 'required|in:hadir,skorsing,terlambat,izin,sakit,alpha,cuti,libur,cuti_bersama,lembur,off,cuti_khusus,cuti_tahunan,cuti_umrah,cuti_hamil,cuti_menikah,cuti_duka,cuti_istri_melahirkan,cuti_keguguran,cuti_baptis_anak,cuti_khitanan_anak,cuti_menikahkan_anak,cuti_nasional,dinas_luar',
+            'notes' => 'nullable|string|max:500',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Validasi gagal',
+                'errors' => $validator->errors()
+            ], 422);
+        }
+
+        // Status ini butuh jam, jadi hanya masuk akal diinput per hari.
+        if (in_array($request->status, ['hadir', 'terlambat', 'lembur'], true)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Status ' . $request->status . ' butuh jam, input per hari.'
+            ], 422);
+        }
+
+        $start = Carbon::parse($request->start_date)->startOfDay();
+        $end = Carbon::parse($request->end_date)->startOfDay();
+
+        if ($start->diffInDays($end) > 365) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Rentang maksimal 366 hari.'
+            ], 422);
+        }
+
+        $employee = Karyawans::with('workSchedule')->findOrFail($request->employee_id);
+
+        if (!$employee->workSchedule) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Karyawan belum punya jadwal kerja.'
+            ], 422);
+        }
+
+        $joinDate = $employee->join_date ? Carbon::parse($employee->join_date)->startOfDay() : null;
+
+        $holidays = Holiday::getHolidaysInRange($start->toDateString(), $end->toDateString())
+            ->mapWithKeys(fn ($holiday) => [Carbon::parse($holiday->date)->toDateString() => true])
+            ->all();
+
+        $existing = Attendance::where('employee_id', $employee->id)
+            ->whereBetween('attendance_date', [$start->toDateString(), $end->toDateString()])
+            ->get()
+            ->keyBy(fn ($attendance) => $attendance->attendance_date->toDateString());
+
+        $created = 0;
+        $updated = 0;
+        $skipped = 0;
+
+        for ($date = $start->copy(); $date->lte($end); $date->addDay()) {
+            $dateString = $date->toDateString();
+
+            if ($date->isWeekend() || isset($holidays[$dateString]) || ($joinDate && $date->lt($joinDate))) {
+                $skipped++;
+                continue;
+            }
+
+            $attendance = $existing->get($dateString);
+
+            if ($attendance) {
+                // Hanya alpha yang ditimpa; hadir/libur/cuti lain dibiarkan.
+                if ($attendance->status !== 'alpha') {
+                    $skipped++;
+                    continue;
+                }
+
+                $attendance->update([
+                    'status' => $request->status,
+                    // Catatan lama (mis. auto-generated alpha) dipertahankan bila notes kosong.
+                    'notes' => $request->notes ?: $attendance->notes,
+                ]);
+                $updated++;
+                continue;
+            }
+
+            Attendance::create([
+                'employee_id' => $employee->id,
+                'attendance_date' => $dateString,
+                'check_in' => null,
+                'check_out' => null,
+                'status' => $request->status,
+                'late_minutes' => 0,
+                'notes' => $request->notes,
+            ]);
+            $created++;
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => "Absensi {$request->status} disimpan: {$created} dibuat, {$updated} diperbarui, {$skipped} dilewati.",
+            'created' => $created,
+            'updated' => $updated,
+            'skipped' => $skipped,
+        ]);
     }
 
     /**

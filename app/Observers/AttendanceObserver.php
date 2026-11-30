@@ -33,9 +33,13 @@ class AttendanceObserver
 
         $date = Carbon::parse($attendance->attendance_date);
 
-        // Monthly summaries keep both leave statuses in the existing `cuti` counter.
-        $oldStatus = $oldStatus === 'cuti_tahunan' ? 'cuti' : $oldStatus;
-        $newStatus = $newStatus === 'cuti_tahunan' ? 'cuti' : $newStatus;
+        // Monthly summaries keep all personal leave types in the existing `cuti` counter.
+        // `cuti_bersama` has its own column, so it is excluded.
+        $toBucket = fn ($status) => (is_string($status) && str_starts_with($status, 'cuti_') && $status !== 'cuti_bersama')
+            ? 'cuti'
+            : $status;
+        $oldStatus = $toBucket($oldStatus);
+        $newStatus = $toBucket($newStatus);
         
         $summary = \App\Models\AttendanceMonthlySummary::firstOrCreate(
             [
