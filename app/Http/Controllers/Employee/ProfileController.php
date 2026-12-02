@@ -8,10 +8,7 @@ use App\Models\Attendance;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rules\Password;
-use Intervention\Image\ImageManager;
-use Intervention\Image\Drivers\Gd\Driver;
 
 class ProfileController extends Controller
 {
@@ -112,67 +109,6 @@ class ProfileController extends Controller
         return redirect()
             ->route('employee.profile.index')
             ->with('success', 'Profil berhasil diperbarui');
-    }
-
-    /**
-     * Update profile photo
-     */
-    public function updatePhoto(Request $request)
-    {
-        // Security: Ensure user is logged in and is an employee
-        if (!Auth::check()) {
-            abort(403, 'Unauthorized action.');
-        }
-
-        if (Auth::user()->role === 'admin' || Auth::user()->role === 'superadmin') {
-            abort(403, 'Unauthorized action.');
-        }
-
-        $employee = Employee::where('user_id', Auth::id())->firstOrFail();
-
-        $request->validate([
-            'profile_photo' => 'required|image|mimes:jpg,jpeg,png,webp|max:10240', // Max 10MB
-        ]);
-
-        // Process and store new photo
-        $file = $request->file('profile_photo');
-        $filename = 'profile_' . $employee->id . '_' . time() . '.webp';
-
-        // Create image manager instance
-        $manager = new ImageManager(new Driver());
-
-        // Read and process image
-        $image = $manager->read($file);
-
-        // Resize to max 500x500 (maintain aspect ratio)
-        $image->scale(width: 500, height: 500);
-
-        // Convert to WebP with 85% quality and save
-        $path = 'profile_photos/' . $filename;
-        $webpImage = $image->toWebp(quality: 85);
-
-        if (!Storage::disk('r2')->put($path, (string) $webpImage)) {
-            abort(500, 'Gagal menyimpan foto profil ke R2.');
-        }
-
-        $oldPhoto = $employee->profile_photo;
-        $employee->update(['profile_photo' => $path]);
-        if ($oldPhoto && !filter_var($oldPhoto, FILTER_VALIDATE_URL) && Storage::disk('r2')->exists($oldPhoto)) {
-            Storage::disk('r2')->delete($oldPhoto);
-        }
-
-        // Return JSON for AJAX requests
-        if ($request->expectsJson() || $request->ajax()) {
-            return response()->json([
-                'success' => true,
-                'message' => 'Foto profil berhasil diperbarui',
-                'photo_url' => Storage::url($path)
-            ]);
-        }
-
-        return redirect()
-            ->route('employee.profile.index')
-            ->with('success', 'Foto profil berhasil diperbarui');
     }
 
     /**

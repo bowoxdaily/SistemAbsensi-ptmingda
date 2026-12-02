@@ -30,37 +30,6 @@
                 <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
             </div>
         @else
-            @unless ($employee->profile_photo)
-                {{-- Peringatan foto profil wajib (tampil di mobile & desktop) --}}
-                <div class="card border-warning mb-4" id="photoRequiredCard">
-                    <div class="card-body">
-                        <div class="d-flex align-items-start gap-3">
-                            <span class="avatar avatar-md flex-shrink-0">
-                                <span class="avatar-initial rounded-circle bg-label-warning">
-                                    <i class="bx bx-camera fs-4"></i>
-                                </span>
-                            </span>
-                            <div class="flex-grow-1">
-                                <h5 class="mb-1">Foto Profil Wajib Diisi</h5>
-                                <p class="text-muted mb-2">
-                                    Anda belum dapat mengakses dashboard sebelum mengunggah foto profil.
-                                    Unggah foto terbaru dengan wajah terlihat jelas.
-                                </p>
-                                <div class="d-flex align-items-center flex-wrap gap-2 small text-muted mb-3">
-                                    <span class="badge bg-label-primary">1. Unggah Foto</span>
-                                    <i class="bx bx-right-arrow-alt"></i>
-                                    <span class="badge bg-label-secondary">2. Akses Dashboard</span>
-                                </div>
-                                <button type="button" class="btn btn-warning" data-bs-toggle="modal"
-                                    data-bs-target="#uploadPhotoModal">
-                                    <i class="bx bx-upload me-1"></i> Unggah Foto Sekarang
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            @endunless
-
             <div class="row">
                 <!-- Profil Card -->
                 <div class="col-lg-4 mb-4">
@@ -78,12 +47,6 @@
                                             {{ strtoupper(substr($employee->name, 0, 1)) }}
                                         </div>
                                     @endif
-                                </div>
-                                <div class="mt-3">
-                                    <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal"
-                                        data-bs-target="#uploadPhotoModal">
-                                        <i class='bx bx-camera'></i> Ubah Foto
-                                    </button>
                                 </div>
                             </div>
                             <h5 class="mb-1">{{ $employee->name }}</h5>
@@ -346,43 +309,6 @@
             </div>
     </div>
 
-    <!-- Modal Upload Photo -->
-    <div class="modal fade" id="uploadPhotoModal" tabindex="-1" aria-hidden="true" aria-labelledby="uploadPhotoModalTitle">
-        <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-fullscreen-sm-down">
-            <div class="modal-content">
-                <div class="modal-header">
-                    <h5 class="modal-title" id="uploadPhotoModalTitle">Upload Foto Profil</h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal"
-                        aria-label="Close"></button>
-                </div>
-                <form id="photoForm" enctype="multipart/form-data">
-                    @csrf
-                    <div class="modal-body">
-                        <div class="mb-3 text-center">
-                            <img id="preview" src="#" alt="Preview"
-                                style="max-width: 200px; max-height: 200px; display: none;" class="rounded-circle mb-3">
-                        </div>
-                        <div class="mb-3">
-                            <label class="form-label">Pilih Foto <span class="text-danger">*</span></label>
-                            <input type="file" class="form-control @error('profile_photo') is-invalid @enderror"
-                                name="profile_photo" accept="image/*" required id="photoInput">
-                            @error('profile_photo')
-                                <div class="invalid-feedback">{{ $message }}</div>
-                            @enderror
-                            <small class="text-muted">Format: JPG, PNG, JPEG, WebP. Maksimal 10MB. Gambar akan otomatis
-                                dikompres ke 500x500px dan dikonversi ke WebP dengan kualitas optimal.</small>
-                        </div>
-                    </div>
-                    <div class="modal-footer">
-                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Batal</button>
-                        <button type="submit" class="btn btn-primary">
-                            <i class='bx bx-upload'></i> Upload
-                        </button>
-                    </div>
-                </form>
-            </div>
-        </div>
-    </div>
     @endif
     </div>
 @endsection
@@ -404,45 +330,6 @@
                 icon.classList.add('bx-hide');
             }
         }
-
-        // Preview image before upload
-        const photoInput = document.getElementById('photoInput');
-        if (photoInput) {
-            photoInput.addEventListener('change', function(e) {
-                const file = e.target.files[0];
-                if (file) {
-                    const reader = new FileReader();
-                    reader.onload = function(ev) {
-                        const preview = document.getElementById('preview');
-                        preview.src = ev.target.result;
-                        preview.style.display = 'block';
-                    }
-                    reader.readAsDataURL(file);
-                }
-            });
-        }
-
-        // SweetAlert peringatan foto profil (muncul saat middleware me-redirect dari dashboard)
-        @if (isset($employee) && !$employee->profile_photo && session('warning'))
-            document.addEventListener('DOMContentLoaded', function() {
-                if (typeof Swal === 'undefined') return;
-                Swal.fire({
-                    icon: 'warning',
-                    title: 'Foto Profil Belum Diisi',
-                    text: 'Unggah foto profil terlebih dahulu untuk membuka dashboard.',
-                    confirmButtonText: '<i class="bx bx-upload"></i> Unggah Sekarang',
-                    confirmButtonColor: '#ff9f43',
-                    showCloseButton: true,
-                    allowOutsideClick: false,
-                    width: Math.min(430, window.innerWidth * 0.92),
-                    customClass: { popup: 'ann-modern-popup' }
-                }).then(function(result) {
-                    if (result.isConfirmed && typeof bootstrap !== 'undefined') {
-                        bootstrap.Modal.getOrCreateInstance(document.getElementById('uploadPhotoModal')).show();
-                    }
-                });
-            });
-        @endif
 
         // Profile Form Submit
         $('#profileForm').on('submit', function(e) {
@@ -537,60 +424,6 @@
                     } else {
                         toastr.error(xhr.responseJSON?.message ||
                             'Terjadi kesalahan saat memperbarui password');
-                    }
-                }
-            });
-        });
-
-        // Photo Form Submit
-        $('#photoForm').on('submit', function(e) {
-            e.preventDefault();
-
-            const formData = new FormData(this);
-            const submitBtn = $(this).find('button[type="submit"]');
-            const originalHtml = submitBtn.html();
-
-            // Disable button and show loading
-            submitBtn.prop('disabled', true).html(
-                '<span class="spinner-border spinner-border-sm"></span> Uploading...');
-
-            $.ajax({
-                url: '/api/employee/profile/photo',
-                type: 'POST',
-                data: formData,
-                processData: false,
-                contentType: false,
-                headers: {
-                    'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content'),
-                    'Accept': 'application/json',
-                    'X-Requested-With': 'XMLHttpRequest'
-                },
-                success: function(response) {
-                    submitBtn.prop('disabled', false).html(originalHtml);
-
-                    if (response.success) {
-                        toastr.success(response.message || 'Foto profil berhasil diperbarui');
-                        $('#uploadPhotoModal').modal('hide');
-                        setTimeout(() => location.reload(), 1500);
-                    } else {
-                        toastr.error(response.message || 'Gagal mengupload foto');
-                    }
-                },
-                error: function(xhr) {
-                    submitBtn.prop('disabled', false).html(originalHtml);
-
-                    if (xhr.status === 422) {
-                        const errors = xhr.responseJSON?.errors;
-                        if (errors) {
-                            Object.keys(errors).forEach(key => {
-                                toastr.error(errors[key][0]);
-                            });
-                        } else {
-                            toastr.error('Validasi gagal');
-                        }
-                    } else {
-                        toastr.error(xhr.responseJSON?.message ||
-                            'Terjadi kesalahan saat mengupload foto');
                     }
                 }
             });

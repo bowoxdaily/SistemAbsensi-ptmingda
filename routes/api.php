@@ -80,7 +80,6 @@ Route::prefix('v1')->group(function () {
 Route::middleware('auth:sanctum')->prefix('mobile/v1')->group(function () {
     // Profil Karyawan
     Route::get('/profile', [\App\Http\Controllers\Employee\AttendanceController::class, 'getCurrentEmployee']);
-    Route::post('/profile/photo', [\App\Http\Controllers\Employee\ProfileController::class, 'updatePhoto']);
     Route::put('/profile/password', [\App\Http\Controllers\Employee\ProfileController::class, 'updatePassword']);
     
     // Absensi
@@ -435,7 +434,6 @@ Route::middleware(['web', 'auth', 'security'])->prefix('security')->group(functi
 // Employee Profile API
 Route::middleware(['web', 'auth'])->prefix('employee/profile')->group(function () {
     Route::put('/', [\App\Http\Controllers\Employee\ProfileController::class, 'update']);
-    Route::post('/photo', [\App\Http\Controllers\Employee\ProfileController::class, 'updatePhoto']);
     Route::put('/password', [\App\Http\Controllers\Employee\ProfileController::class, 'updatePassword']);
 });
 
