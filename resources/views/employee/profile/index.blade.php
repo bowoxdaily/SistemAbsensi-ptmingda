@@ -21,10 +21,6 @@
             </div>
         </div>
 
-        @if (session('warning'))
-            <div class="alert alert-warning" role="alert">{{ session('warning') }}</div>
-        @endif
-
         @if (isset($message) || !$employee)
             <!-- Error Message when employee data not found -->
             <div class="alert alert-warning alert-dismissible" role="alert">
@@ -34,6 +30,37 @@
                 <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
             </div>
         @else
+            @unless ($employee->profile_photo)
+                {{-- Peringatan foto profil wajib (tampil di mobile & desktop) --}}
+                <div class="card border-warning mb-4" id="photoRequiredCard">
+                    <div class="card-body">
+                        <div class="d-flex align-items-start gap-3">
+                            <span class="avatar avatar-md flex-shrink-0">
+                                <span class="avatar-initial rounded-circle bg-label-warning">
+                                    <i class="bx bx-camera fs-4"></i>
+                                </span>
+                            </span>
+                            <div class="flex-grow-1">
+                                <h5 class="mb-1">Foto Profil Wajib Diisi</h5>
+                                <p class="text-muted mb-2">
+                                    Anda belum dapat mengakses dashboard sebelum mengunggah foto profil.
+                                    Unggah foto terbaru dengan wajah terlihat jelas.
+                                </p>
+                                <div class="d-flex align-items-center flex-wrap gap-2 small text-muted mb-3">
+                                    <span class="badge bg-label-primary">1. Unggah Foto</span>
+                                    <i class="bx bx-right-arrow-alt"></i>
+                                    <span class="badge bg-label-secondary">2. Akses Dashboard</span>
+                                </div>
+                                <button type="button" class="btn btn-warning" data-bs-toggle="modal"
+                                    data-bs-target="#uploadPhotoModal">
+                                    <i class="bx bx-upload me-1"></i> Unggah Foto Sekarang
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            @endunless
+
             <div class="row">
                 <!-- Profil Card -->
                 <div class="col-lg-4 mb-4">
@@ -320,12 +347,13 @@
     </div>
 
     <!-- Modal Upload Photo -->
-    <div class="modal fade" id="uploadPhotoModal" tabindex="-1" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered">
+    <div class="modal fade" id="uploadPhotoModal" tabindex="-1" aria-hidden="true" aria-labelledby="uploadPhotoModalTitle">
+        <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-fullscreen-sm-down">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h5 class="modal-title">Upload Foto Profil</h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    <h5 class="modal-title" id="uploadPhotoModalTitle">Upload Foto Profil</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"
+                        aria-label="Close"></button>
                 </div>
                 <form id="photoForm" enctype="multipart/form-data">
                     @csrf
@@ -378,18 +406,43 @@
         }
 
         // Preview image before upload
-        document.getElementById('photoInput').addEventListener('change', function(e) {
-            const file = e.target.files[0];
-            if (file) {
-                const reader = new FileReader();
-                reader.onload = function(e) {
-                    const preview = document.getElementById('preview');
-                    preview.src = e.target.result;
-                    preview.style.display = 'block';
+        const photoInput = document.getElementById('photoInput');
+        if (photoInput) {
+            photoInput.addEventListener('change', function(e) {
+                const file = e.target.files[0];
+                if (file) {
+                    const reader = new FileReader();
+                    reader.onload = function(ev) {
+                        const preview = document.getElementById('preview');
+                        preview.src = ev.target.result;
+                        preview.style.display = 'block';
+                    }
+                    reader.readAsDataURL(file);
                 }
-                reader.readAsDataURL(file);
-            }
-        });
+            });
+        }
+
+        // SweetAlert peringatan foto profil (muncul saat middleware me-redirect dari dashboard)
+        @if (isset($employee) && !$employee->profile_photo && session('warning'))
+            document.addEventListener('DOMContentLoaded', function() {
+                if (typeof Swal === 'undefined') return;
+                Swal.fire({
+                    icon: 'warning',
+                    title: 'Foto Profil Belum Diisi',
+                    text: 'Unggah foto profil terlebih dahulu untuk membuka dashboard.',
+                    confirmButtonText: '<i class="bx bx-upload"></i> Unggah Sekarang',
+                    confirmButtonColor: '#ff9f43',
+                    showCloseButton: true,
+                    allowOutsideClick: false,
+                    width: Math.min(430, window.innerWidth * 0.92),
+                    customClass: { popup: 'ann-modern-popup' }
+                }).then(function(result) {
+                    if (result.isConfirmed && typeof bootstrap !== 'undefined') {
+                        bootstrap.Modal.getOrCreateInstance(document.getElementById('uploadPhotoModal')).show();
+                    }
+                });
+            });
+        @endif
 
         // Profile Form Submit
         $('#profileForm').on('submit', function(e) {

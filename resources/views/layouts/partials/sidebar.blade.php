@@ -460,7 +460,7 @@
             </li>
 
             <!-- Profile -->
-            <li class="menu-item">
+            <li class="menu-item {{ request()->routeIs('employee.profile.*') ? 'active' : '' }}">
                 <a href="{{ route('employee.profile.index') }}" class="menu-link">
                     <i class="menu-icon tf-icons bx bx-user"></i>
                     <div data-i18n="Profile">Profil Saya</div>
@@ -584,7 +584,7 @@
             </li>
 
             <!-- Profile -->
-            <li class="menu-item {{ request()->routeIs('employee.profile.*', 'admin.profile.*') ? 'active' : '' }}">
+            <li class="menu-item {{ request()->routeIs('employee.opls.*') ? 'active' : '' }}">
                 @if (Auth::user()->role == 'admin' || Auth::user()->role == 'superadmin')
                     <a href="{{ route('admin.profile.index') }}" class="menu-link">
                         <i class="menu-icon tf-icons bx bx-user"></i>
@@ -599,7 +599,7 @@
             </li>
 
             @if (Auth::user()->role != 'admin' && Auth::user()->role != 'superadmin')
-            <li class="menu-item {{ request()->routeIs('employee.profile.*', 'admin.profile.*') ? 'active' : '' }}">
+            <li class="menu-item {{ request()->routeIs('employee.profile.*') ? 'active' : '' }}">
                 <a href="{{ route('employee.profile.index') }}" class="menu-link">
                     <i class="menu-icon tf-icons bx bx-user"></i>
                     <div data-i18n="Profile">Profil Saya</div>

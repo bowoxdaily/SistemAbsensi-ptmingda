@@ -124,7 +124,7 @@
     <div id="notif-panel" style="display:none;position:fixed;top:70px;right:16px;width:360px;max-height:480px;z-index:9999;box-shadow:0 8px 30px rgba(0,0,0,.15);border-radius:12px;overflow:hidden;background:#fff;">
         <div style="background:linear-gradient(135deg,#667eea,#764ba2);padding:14px 16px;" class="d-flex justify-content-between align-items-center">
             <span class="text-white fw-semibold"><i class="bx bx-bell me-2"></i>Pengumuman</span>
-            <div class="d-flex gap-2">
+            <div class="d-flex gap-2 notif-header-actions">
                 <button class="btn btn-sm btn-light py-0 px-2" style="font-size:.75rem" onclick="markAllRead()">Tandai semua</button>
                 <button class="btn btn-sm btn-light py-0 px-2" onclick="toggleNotifPanel()"><i class="bx bx-x"></i></button>
             </div>
@@ -586,7 +586,19 @@
 .ann-btn-modern:active { transform: translateY(0); }
 
 /* ── Responsive Popup ────────────────────────────── */
-@@media (max-width: 576px) {
+@@media (max-width: 575.98px) {
+    #notif-panel {
+        top: 62px;
+        left: 8px;
+        right: 8px;
+        width: auto;
+        max-height: 70vh;
+        border-radius: 14px;
+    }
+    #notif-list { max-height: calc(70vh - 60px); }
+    #notif-panel .notif-header-actions { flex-shrink: 0; }
+    .notif-item:hover { transform: none; }
+
     .swal2-popup.ann-modern-popup {
         width: 94vw !important;
         border-radius: 20px !important;
