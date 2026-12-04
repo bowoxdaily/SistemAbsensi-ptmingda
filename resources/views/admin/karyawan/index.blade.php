@@ -380,7 +380,7 @@
                                 <tr>
                                     <th style="width: 45px;">#</th>
                                     <th style="min-width: 110px;">Kode</th>
-                                    <th style="min-width: 160px;">Nama</th>
+                                    <th style="min-width: 200px;">Nama</th>
                                     <th style="min-width: 130px;">Sub Departemen</th>
                                     <th style="min-width: 120px;">Posisi</th>
                                     <th style="min-width: 95px;" class="text-nowrap">Tgl. Join</th>
@@ -1982,6 +1982,20 @@
             window.location.href = url;
         }
 
+        function renderAvatar(k, size = 'avatar-sm') {
+            const name = k.name || '?';
+            const initial = name.trim().charAt(0).toUpperCase();
+            const hue = [...name].reduce((sum, ch) => sum + ch.charCodeAt(0), 0) % 360;
+
+            return `<div class="avatar ${size} me-2 flex-shrink-0">
+                ${k.profile_photo_url
+                    ? `<img src="${k.profile_photo_url}" alt="${name}" loading="lazy" class="w-100 h-100 rounded-circle" style="object-fit:cover;"
+                        onerror="this.style.display='none';this.nextElementSibling.style.display=''">`
+                    : ''}
+                <span class="avatar-initial rounded-circle" style="background:hsl(${hue} 55% 45%);${k.profile_photo_url ? 'display:none;' : ''}">${initial}</span>
+            </div>`;
+        }
+
         function renderKaryawans(data) {
             const tbody = $('#karyawanTableBody');
             const cardList = $('#karyawanCardList');
@@ -2018,7 +2032,7 @@
                         <tr>
                             <td style="white-space: nowrap;">${rowNumber}</td>
                             <td style="white-space: nowrap;"><strong>${k.employee_code}</strong></td>
-                            <td>${k.name}</td>
+                            <td><div class="d-flex align-items-center">${renderAvatar(k)}<span>${k.name}</span></div></td>
                             <td>${k.sub_department ? k.sub_department.name : '-'}</td>
                             <td>${k.position ? k.position.name : '-'}</td>
                             <td class="text-nowrap"><small>${k.join_date ? formatDate(k.join_date) : '-'}</small></td>
@@ -2054,7 +2068,10 @@
                                             ${statusBadge}
                                             <span class="text-muted small">${k.employee_code}</span>
                                         </div>
-                                        <h6 class="mb-1 fw-bold text-truncate">${k.name}</h6>
+                                        <div class="d-flex align-items-center mb-1">
+                                            ${renderAvatar(k)}
+                                            <h6 class="mb-0 fw-bold text-truncate">${k.name}</h6>
+                                        </div>
                                         <p class="text-muted small mb-1 text-truncate">${k.sub_department ? k.sub_department.name : '-'}</p>
                                         <p class="text-muted small mb-2 text-truncate">${k.position ? k.position.name : '-'}</p>
                                         <div class="d-flex flex-wrap gap-2">
