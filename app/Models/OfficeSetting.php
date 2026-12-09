@@ -14,6 +14,11 @@ class OfficeSetting extends Model
         'radius_meters',
         'enforce_location',
         'address',
+        'probation_pin',
+    ];
+
+    protected $hidden = [
+        'probation_pin',
     ];
 
     protected $casts = [

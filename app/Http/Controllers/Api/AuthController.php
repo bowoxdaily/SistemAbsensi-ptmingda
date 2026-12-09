@@ -235,11 +235,11 @@ class AuthController extends Controller
 
             // Audience must match one of our registered client IDs.
             $allowedClients = array_filter([
-                env('GOOGLE_CLIENT_ID'),
-                env('GOOGLE_ANDROID_CLIENT_ID'),
+                config('services.google.client_id'),
+                config('services.google.android_client_id'),
             ]);
             $aud = $claims['aud'] ?? null;
-            if (!$aud || (!empty($allowedClients) && !in_array($aud, $allowedClients, true))) {
+            if (empty($allowedClients) || !$aud || !in_array($aud, $allowedClients, true)) {
                 throw new \RuntimeException('Token audience mismatch');
             }
 
@@ -251,13 +251,27 @@ class AuthController extends Controller
             ], 401);
         }
 
-        $user = User::updateOrCreate(
-            ['email' => $googleUser->getEmail()],
-            [
-                'name'      => $googleUser->getName(),
-                'google_id' => $googleUser->getId(),
-            ]
-        );
+        $user = User::query()->where('google_id', $googleUser->getId())->first()
+            ?? User::query()->where('email', $googleUser->getEmail())->first();
+
+        if (!$user) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Akun Google Anda belum terdaftar di sistem. Silakan hubungi admin untuk didaftarkan.',
+            ], 404);
+        }
+
+        if ($user->status !== 'aktif' || !$this->hasActiveEmployeeStatus($user)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Status karyawan tidak aktif. Silakan hubungi admin.',
+            ], 403);
+        }
+
+        if (empty($user->google_id)) {
+            $user->google_id = $googleUser->getId();
+            $user->save();
+        }
 
         $token = $user->createToken('mobile-app')->plainTextToken;
 

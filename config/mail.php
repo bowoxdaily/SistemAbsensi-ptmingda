@@ -148,13 +148,8 @@ return [
     |                             12 = 1 email per 5 seconds. Safe for Mailgun,
     |                             SendGrid flex, and most shared SMTP providers.
     |
-    | warmup_min_interval_seconds — minimum gap between consecutive warmup
-    |                               emails. 30 = 2 emails/minute max.
-    |                               Keeps new IP/domain reputation healthy.
-    |
     */
 
-    'outbound_rate_per_minute'    => (int) env('MAIL_OUTBOUND_RATE_PER_MINUTE', 12),
-    'warmup_min_interval_seconds' => (int) env('MAIL_WARMUP_INTERVAL_SECONDS', 30),
+    'outbound_rate_per_minute' => (int) env('MAIL_OUTBOUND_RATE_PER_MINUTE', 12),
 
 ];

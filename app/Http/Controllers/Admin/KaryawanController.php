@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Karyawans;
+use App\Models\OfficeSetting;
 use App\Models\Department;
 use App\Models\EmployeeCareer;
 use App\Models\Position;
@@ -245,6 +246,14 @@ class KaryawanController extends Controller
                 'success' => false,
                 'message' => 'Karyawan tidak ditemukan'
             ], 404);
+        }
+
+        // Detail karyawan probation ikut terkunci PIN halaman masa percobaan.
+        if ($karyawan->employment_status === 'Probation' && $this->probationLocked()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Akses masa percobaan terkunci. Masukkan PIN terlebih dahulu.'
+            ], 403);
         }
 
         // Convert to array (dates are already Y-m-d strings since model doesn't cast)
@@ -907,6 +916,266 @@ class KaryawanController extends Controller
 
         $filename = 'Status_Karyawan_' . date('Y-m-d_His') . '.xlsx';
         return Excel::download(new \App\Exports\StatusKaryawanExport($filters), $filename);
+    }
+
+    /**
+     * Halaman evaluasi masa percobaan (web).
+     */
+    public function probationPage()
+    {
+        if ($this->probationLocked()) {
+            return view('admin.karyawan.probation-lock');
+        }
+
+        return view('admin.karyawan.masa-percobaan');
+    }
+
+    /**
+     * Cek apakah akses halaman masa percobaan masih terkunci.
+     * PIN unlock berlaku 60 menit per session.
+     */
+    private function probationLocked(): bool
+    {
+        $at = session('probation_unlocked_at');
+
+        return !$at || \Illuminate\Support\Carbon::parse($at)->lt(now()->subHour());
+    }
+
+    /**
+     * Buka akses halaman masa percobaan dengan PIN.
+     */
+    public function probationUnlock(Request $request)
+    {
+        $request->validate(['pin' => 'required|string|max:20']);
+
+        $pin = OfficeSetting::get()->probation_pin;
+
+        if (!$pin) {
+            return back()->withErrors(['pin' => 'PIN belum diatur. Hubungi administrator.']);
+        }
+
+        if (!Hash::check($request->pin, $pin)) {
+            return back()->withErrors(['pin' => 'PIN salah.']);
+        }
+
+        session(['probation_unlocked_at' => now()]);
+
+        return redirect()->route('admin.karyawan.probation');
+    }
+
+    /**
+     * Kunci kembali akses halaman masa percobaan.
+     */
+    public function probationLock()
+    {
+        session()->forget('probation_unlocked_at');
+
+        return redirect()->route('admin.karyawan.probation');
+    }
+
+    /**
+     * Export daftar masa percobaan ke Excel (ikut filter aktif).
+     */
+    public function probationExport(Request $request)
+    {
+        abort_if($this->probationLocked(), 403, 'Akses masa percobaan terkunci. Masukkan PIN terlebih dahulu.');
+
+        $filters = [
+            'window'        => in_array($request->get('window'), ['due', 'overdue', 'all', 'history'], true)
+                ? $request->get('window')
+                : 'due',
+            'search'        => $request->get('search'),
+            'department_id' => $request->get('department_id'),
+        ];
+
+        $suffix = $filters['search'] || $filters['department_id'] ? '_Filtered' : '';
+        $filename = 'Masa_Percobaan_' . ucfirst($filters['window']) . $suffix . '_' . date('Y-m-d_His') . '.xlsx';
+
+        return Excel::download(new \App\Exports\ProbationExport($filters), $filename);
+    }
+
+    /**
+     * API: daftar karyawan berstatus Probation beserta sisa masa percobaan.
+     * Akhir probation = join_date + 3 bulan.
+     */
+    public function probationList(Request $request)
+    {
+        abort_if($this->probationLocked(), 403, 'Akses masa percobaan terkunci. Masukkan PIN terlebih dahulu.');
+
+        $perPage      = $request->get('per_page', 25);
+        $search       = $request->get('search', '');
+        $departmentId = $request->get('department_id');
+        $window       = in_array($request->get('window'), ['due', 'overdue', 'all', 'history'], true)
+            ? $request->get('window')
+            : 'due';
+
+        $base = Karyawans::query()
+            ->when($search, fn ($q) => $q->where(function ($q2) use ($search) {
+                $q2->where('name', 'like', "%{$search}%")
+                    ->orWhere('employee_code', 'like', "%{$search}%")
+                    ->orWhere('nik', 'like', "%{$search}%");
+            }))
+            ->when($departmentId, fn ($q) => $q->where('department_id', $departmentId));
+
+        // Basis ringkasan (tanpa filter window)
+        $probationBase = (clone $base)
+            ->where('employment_status', 'Probation')
+            ->where('status', 'active')
+            ->whereNotNull('join_date');
+
+        // Sumber aturan tunggal untuk daftar: Karyawans::scopeProbation()
+        $query = Karyawans::query()->probation($window, $search, $departmentId);
+
+        $items = $query->get()->map(function (Karyawans $e) {
+            $end       = $e->join_date ? \Carbon\Carbon::parse($e->join_date)->addMonths(3) : null;
+            $remaining = $end ? (int) today()->diffInDays($end, false) : null;
+
+            return [
+                'id'                  => $e->id,
+                'employee_code'       => $e->employee_code,
+                'name'                => $e->name,
+                'department'          => $e->department->name ?? null,
+                'position'            => $e->position->name ?? null,
+                'join_date'           => $e->join_date,
+                'end_date'            => $end?->toDateString(),
+                'remaining_days'      => $remaining,
+                'probation_decision'  => $e->probation_decision,
+                'probation_decided_at'=> optional($e->probation_decided_at)->format('Y-m-d'),
+                'probation_note'      => $e->probation_note,
+                'probation_decided_by'=> $e->probationDecider->name ?? null,
+                'employment_status'   => $e->employment_status,
+            ];
+        });
+
+        $summary = $window === 'history'
+            ? [
+                'total'    => (clone $base)->whereNotNull('probation_decided_at')->count(),
+                'critical' => (clone $base)->where('probation_decision', 'confirmed')->count(),
+                'upcoming' => (clone $base)->where('probation_decision', 'auto_promoted')->count(),
+                'overdue'  => (clone $base)->where('probation_decision', 'failed')->count(),
+            ]
+            : [
+                'total'    => (clone $probationBase)->count(),
+                'critical' => (clone $probationBase)
+                    ->whereDate('join_date', '>=', today()->subMonths(3)->toDateString())
+                    ->whereDate('join_date', '<=', today()->subMonths(3)->addDays(7)->toDateString())
+                    ->count(),
+                'upcoming' => (clone $probationBase)
+                    ->whereDate('join_date', '>', today()->subMonths(3)->addDays(7)->toDateString())
+                    ->whereDate('join_date', '<=', today()->subMonths(3)->addDays(30)->toDateString())
+                    ->count(),
+                'overdue'  => (clone $probationBase)
+                    ->whereDate('join_date', '<', today()->subMonths(3)->toDateString())
+                    ->whereDate('join_date', '>=', today()->subMonths(15)->toDateString())
+                    ->count(),
+            ];
+
+        if ($perPage === 'all') {
+            return response()->json([
+                'success' => true,
+                'summary' => $summary,
+                'data'    => $items->values(),
+                'meta'    => ['total' => $items->count(), 'per_page' => 'all', 'current_page' => 1, 'last_page' => 1],
+            ]);
+        }
+
+        $page    = max(1, (int) $request->get('page', 1));
+        $perPage = (int) $perPage;
+        $slice   = $items->slice(($page - 1) * $perPage, $perPage)->values();
+
+        return response()->json([
+            'success' => true,
+            'summary' => $summary,
+            'data'    => $slice,
+            'meta'    => [
+                'total'        => $items->count(),
+                'per_page'     => $perPage,
+                'current_page' => $page,
+                'last_page'    => max(1, (int) ceil($items->count() / $perPage)),
+                'from'         => $items->isEmpty() ? 0 : ($page - 1) * $perPage + 1,
+                'to'           => ($page - 1) * $perPage + $slice->count(),
+            ],
+        ]);
+    }
+
+    /**
+     * API: putuskan probation menjadi karyawan tetap.
+     */
+    public function probationConfirm(Request $request, $id)
+    {
+        return $this->probationDecide($request, $id, 'confirmed');
+    }
+
+    /**
+     * API: tandai probation gagal.
+     */
+    public function probationFail(Request $request, $id)
+    {
+        return $this->probationDecide($request, $id, 'failed');
+    }
+
+    /**
+     * Transisi keputusan probation. join_date tidak pernah diubah.
+     */
+    private function probationDecide(Request $request, $id, string $decision)
+    {
+        abort_if($this->probationLocked(), 403, 'Akses masa percobaan terkunci. Masukkan PIN terlebih dahulu.');
+
+        $validator = Validator::make($request->all(), [
+            'effective_date' => 'nullable|date',
+            'note'           => ($decision === 'failed' ? 'required' : 'nullable') . '|string|max:500',
+        ], [
+            'note.required' => 'Alasan wajib diisi untuk Gagal Probation',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Validasi gagal',
+                'errors'  => $validator->errors(),
+            ], 422);
+        }
+
+        $karyawan = Karyawans::find($id);
+
+        if (!$karyawan) {
+            return response()->json(['success' => false, 'message' => 'Karyawan tidak ditemukan'], 404);
+        }
+
+        if ($karyawan->employment_status !== 'Probation' || $karyawan->status !== 'active') {
+            return response()->json(['success' => false, 'message' => 'Karyawan bukan probation aktif'], 422);
+        }
+
+        // Cegah keputusan ditimpa (data setengah jadi / keputusan ganda).
+        if ($karyawan->probation_decided_at !== null) {
+            return response()->json(['success' => false, 'message' => 'Keputusan probation sudah tercatat'], 422);
+        }
+
+        $effective = $request->filled('effective_date') ? $request->effective_date : today()->toDateString();
+
+        $data = [
+            'probation_decision'   => $decision,
+            'probation_decided_at' => now(),
+            'probation_note'       => $request->note,
+            'probation_decided_by' => Auth::id(),
+        ];
+
+        if ($decision === 'confirmed') {
+            $data['employment_status'] = 'Tetap';
+        } else {
+            $data['employment_status']       = 'Gagal Probation';
+            $data['status']                  = 'gagal_probation';
+            $data['tanggal_gagal_probation'] = $effective;
+        }
+
+        DB::transaction(fn () => $karyawan->update($data));
+
+        return response()->json([
+            'success' => true,
+            'message' => $decision === 'confirmed'
+                ? "{$karyawan->name} diangkat menjadi karyawan tetap"
+                : "{$karyawan->name} ditandai gagal probation",
+        ]);
     }
 
     /**

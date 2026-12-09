@@ -20,6 +20,7 @@
 /storage/*.key
 /storage/pail
 /storage/app/exports/
+/storage/app/private/call-letters/chrome-*/
 /vendor
 Homestead.json
 Homestead.yaml

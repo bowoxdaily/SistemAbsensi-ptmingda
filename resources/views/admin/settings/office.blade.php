@@ -69,6 +69,14 @@
                                     kantor</small>
                             </div>
 
+                            <div class="mb-3">
+                                <label class="form-label" for="probation_pin">PIN Masa Percobaan</label>
+                                <input type="password" class="form-control" id="probation_pin" name="probation_pin"
+                                    inputmode="numeric" autocomplete="off" maxlength="10"
+                                    placeholder="{{ $setting->probation_pin ? 'Kosongkan jika tidak diubah' : 'Belum diatur' }}">
+                                <small class="text-muted">4-10 digit. PIN untuk membuka halaman Masa Percobaan.</small>
+                            </div>
+
                             <div class="d-flex gap-2">
                                 <button type="submit" class="btn btn-primary">
                                     <i class="bx bx-save"></i> Simpan Pengaturan

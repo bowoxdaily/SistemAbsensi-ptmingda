@@ -72,7 +72,8 @@ Route::middleware('auth:sanctum')->prefix('v1')->group(function () {
 // Publicly accessible endpoints without bearer token.
 // GET /api/v1/photo/{filename}   → get profile photo (public)
 Route::prefix('v1')->group(function () {
-    Route::get('/photo/{filename}', [ExternalKaryawanController::class, 'getProfilePhoto']);
+    Route::get('/photo/{filename}', [ExternalKaryawanController::class, 'getProfilePhoto'])
+        ->middleware('throttle:120,1');
 });
 
 // ─── Mobile App API v1 (Karyawan / Employee App) ─────────────────────────────
@@ -132,6 +133,7 @@ Route::middleware(['web', 'auth', 'admin'])->prefix('sub-departments')->group(fu
 Route::middleware(['web', 'auth'])->prefix('karyawan')->group(function () {
     Route::get('/master-data', [KaryawanController::class, 'getMasterData']);
     Route::get('/status-report', [KaryawanController::class, 'statusReport']);
+    Route::get('/probation', [KaryawanController::class, 'probationList']);
     Route::get('/', [KaryawanController::class, 'index']);
     Route::get('/{id}', [KaryawanController::class, 'show']);
     Route::get('/{id}/profile-photo/download', [KaryawanController::class, 'downloadProfilePhoto']);
@@ -144,6 +146,13 @@ Route::middleware(['web', 'auth', 'admin'])->prefix('karyawan')->group(function 
     Route::post('/{id}/profile-photo', [KaryawanController::class, 'updateProfilePhoto']);
     Route::delete('/{id}', [KaryawanController::class, 'destroy']);
     Route::post('/parse-address', [KaryawanController::class, 'parseAddress']);
+});
+
+// Keputusan probation - terbuka untuk viewer (PIC HR) selama PIN halaman sudah dibuka.
+// Guard PIN + validasi state ada di KaryawanController::probationDecide().
+Route::middleware(['web', 'auth', 'viewer'])->prefix('karyawan')->group(function () {
+    Route::post('/{id}/probation/confirm', [KaryawanController::class, 'probationConfirm']);
+    Route::post('/{id}/probation/fail', [KaryawanController::class, 'probationFail']);
 });
 
 // Karyawan Career History - admin/manager only
@@ -468,7 +477,7 @@ Route::middleware(['web', 'auth', 'admin'])->prefix('settings/holidays')->group(
 
 
 // Guest Monitoring API Routes (public - no login required)
-Route::prefix('guest')->group(function () {
+Route::prefix('guest')->middleware('throttle:60,1')->group(function () {
     Route::get('/stats', [\App\Http\Controllers\Guest\GuestMonitoringController::class, 'stats']);
     Route::get('/karyawan', [\App\Http\Controllers\Guest\GuestMonitoringController::class, 'karyawanList']);
     Route::get('/absensi', [\App\Http\Controllers\Guest\GuestMonitoringController::class, 'absensiList']);

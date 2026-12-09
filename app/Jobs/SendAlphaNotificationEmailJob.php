@@ -23,6 +23,19 @@ class SendAlphaNotificationEmailJob implements ShouldQueue
     public int $tries = 5;
     public int $timeout = 60;
 
+    /**
+     * RateLimiter me-release job kembali ke antrean, dan setiap release dihitung
+     * sebagai attempt. Dengan tries=5 job mati MaxAttemptsExceeded sebelum
+     * email sempat dikirim (912 kejadian di failed_jobs). maxExceptions membatasi
+     * berdasarkan exception nyata, bukan jumlah release.
+     */
+    public int $maxExceptions = 3;
+
+    /**
+     * Attendance yang sudah dihapus tidak perlu diretry (124 ModelNotFound).
+     */
+    public bool $deleteWhenMissingModels = true;
+
     public function __construct(public int $attendanceId)
     {
     }
@@ -32,6 +45,14 @@ class SendAlphaNotificationEmailJob implements ShouldQueue
         return [
             new RateLimited('lark-outbound-email'),
         ];
+    }
+
+    /**
+     * Batas atas berbasis waktu, supaya backlog rate-limited tidak menumpuk selamanya.
+     */
+    public function retryUntil(): \DateTimeInterface
+    {
+        return now()->addHours(6);
     }
 
     public function backoff(): array

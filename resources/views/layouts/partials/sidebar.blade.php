@@ -237,6 +237,14 @@
                 </a>
             </li>
 
+            <!-- Masa Percobaan -->
+            <li class="menu-item {{ request()->routeIs('admin.karyawan.probation') ? 'active' : '' }}">
+                <a href="{{ route('admin.karyawan.probation') }}" class="menu-link">
+                    <i class="menu-icon tf-icons bx bx-time-five"></i>
+                    <div data-i18n="Masa Percobaan">Masa Percobaan</div>
+                </a>
+            </li>
+
             <!-- Kalender Ulang Tahun -->
             <li class="menu-item {{ request()->routeIs('admin.calendar.index') ? 'active' : '' }}">
                 <a href="{{ route('admin.calendar.index') }}" class="menu-link">
@@ -424,6 +432,14 @@
                 <a href="{{ route('admin.karyawan.index') }}" class="menu-link">
                     <i class="menu-icon tf-icons bx bx-user"></i>
                     <div data-i18n="Karyawan">Data Karyawan</div>
+                </a>
+            </li>
+
+            <!-- Masa Percobaan (Read Only) -->
+            <li class="menu-item {{ request()->routeIs('admin.karyawan.probation') ? 'active' : '' }}">
+                <a href="{{ route('admin.karyawan.probation') }}" class="menu-link">
+                    <i class="menu-icon tf-icons bx bx-time-five"></i>
+                    <div data-i18n="Masa Percobaan">Masa Percobaan</div>
                 </a>
             </li>
 

@@ -32,6 +32,10 @@ class Karyawans extends Model
         'position_id',
         'join_date',
         'employment_status',
+        'probation_decision',
+        'probation_decided_at',
+        'probation_note',
+        'probation_decided_by',
         'serikat',
         'lulusan_sekolah',
         'work_schedule_id',
@@ -77,6 +81,7 @@ class Karyawans extends Model
         'tanggal_mangkir'         => 'date',
         'tanggal_gagal_probation' => 'date',
         'tanggal_pending'         => 'date',
+        'probation_decided_at'    => 'datetime',
         'salary_base' => 'decimal:2',
         'allowance_position' => 'decimal:2',
         'bonus' => 'decimal:2',
@@ -117,6 +122,11 @@ class Karyawans extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function probationDecider(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'probation_decided_by');
     }
 
     public function supervisor(): BelongsTo
@@ -308,5 +318,56 @@ class Karyawans extends Model
         }
 
         return false;
+    }
+
+    /**
+     * Sumber tunggal aturan daftar masa percobaan.
+     * Dipakai KaryawanController::probationList() dan ProbationExport.
+     *
+     * Batas akhir probation = join_date + 3 bulan.
+     *  - due     : berakhir dalam 0-30 hari ke depan
+     *  - overdue : sudah lewat, dibatasi 15 bulan terakhir
+     *  - all     : semua probation aktif
+     *  - history : semua yang sudah punya keputusan
+     *
+     * @param  string|null  $window  due|overdue|all|history
+     * @param  string|null  $search
+     * @param  int|null     $departmentId
+     */
+    public function scopeProbation($query, ?string $window = 'due', ?string $search = null, $departmentId = null)
+    {
+        $window = in_array($window, ['due', 'overdue', 'all', 'history'], true) ? $window : 'due';
+
+        $query
+            ->when($search, fn ($q) => $q->where(function ($q2) use ($search) {
+                $q2->where('name', 'like', "%{$search}%")
+                    ->orWhere('employee_code', 'like', "%{$search}%")
+                    ->orWhere('nik', 'like', "%{$search}%");
+            }))
+            ->when($departmentId, fn ($q) => $q->where('department_id', $departmentId));
+
+        if ($window === 'history') {
+            return $query->whereNotNull('probation_decided_at')
+                ->with(['department', 'position', 'probationDecider:id,name'])
+                ->orderByDesc('probation_decided_at');
+        }
+
+        // join_date = today-3bln     -> berakhir hari ini (sisa 0)
+        // join_date = today+30d-3bln -> berakhir 30 hari lagi (sisa 30)
+        $todayEnd    = today()->subMonths(3)->toDateString();
+        $dueFrom     = today()->addDays(30)->subMonths(3)->toDateString();
+        $overdueFrom = today()->subMonths(15)->toDateString();
+
+        return $query->where('employment_status', 'Probation')
+            ->where('status', 'active')
+            ->whereNotNull('join_date')
+            ->when($window === 'due', fn ($q) => $q
+                ->whereDate('join_date', '>=', $todayEnd)
+                ->whereDate('join_date', '<=', $dueFrom))
+            ->when($window === 'overdue', fn ($q) => $q
+                ->whereDate('join_date', '<', $todayEnd)
+                ->whereDate('join_date', '>=', $overdueFrom))
+            ->with(['department', 'position'])
+            ->orderBy('join_date');
     }
 }

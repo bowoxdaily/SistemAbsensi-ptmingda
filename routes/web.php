@@ -70,14 +70,16 @@ Route::get('/reset-password/{token}', [ResetPasswordController::class, 'showRese
 Route::post('/reset-password', [ResetPasswordController::class, 'reset'])->name('password.update');
 
 // Public Interview QR Scan Routes (no authentication required - for security gate)
-Route::get('/interview/scan/{token}', [InterviewScanController::class, 'scan'])->name('interview.scan');
-Route::post('/interview/scan/{token}/checkin', [InterviewScanController::class, 'checkIn'])->name('interview.checkin');
-Route::get('/interview/details/{token}', [InterviewScanController::class, 'getDetails'])->name('interview.details');
+Route::middleware('throttle:30,1')->group(function () {
+    Route::get('/interview/scan/{token}', [InterviewScanController::class, 'scan'])->name('interview.scan');
+    Route::post('/interview/scan/{token}/checkin', [InterviewScanController::class, 'checkIn'])->name('interview.checkin');
+    Route::get('/interview/details/{token}', [InterviewScanController::class, 'getDetails'])->name('interview.details');
 
-// Public Join Call QR Scan Routes (no authentication required - for security gate)
-Route::get('/join-call/scan/{token}', [JoinCallScanController::class, 'scan'])->name('join_call.scan');
-Route::post('/join-call/scan/{token}/checkin', [JoinCallScanController::class, 'checkIn'])->name('join_call.checkin');
-Route::get('/join-call/details/{token}', [JoinCallScanController::class, 'getDetails'])->name('join_call.details');
+    // Public Join Call QR Scan Routes (no authentication required - for security gate)
+    Route::get('/join-call/scan/{token}', [JoinCallScanController::class, 'scan'])->name('join_call.scan');
+    Route::post('/join-call/scan/{token}/checkin', [JoinCallScanController::class, 'checkIn'])->name('join_call.checkin');
+    Route::get('/join-call/details/{token}', [JoinCallScanController::class, 'getDetails'])->name('join_call.details');
+});
 
 // Protected Routes
 Route::middleware(['auth'])->group(function () {
@@ -175,6 +177,10 @@ Route::middleware(['auth'])->group(function () {
         // Karyawan - Read Only
         Route::get('/admin/karyawan', [KaryawanController::class, 'dashboard'])->name('admin.karyawan.index');
         Route::get('/admin/karyawan/export', [KaryawanController::class, 'export'])->name('admin.karyawan.export');
+        Route::get('/admin/karyawan/masa-percobaan', [KaryawanController::class, 'probationPage'])->name('admin.karyawan.probation');
+        Route::get('/admin/karyawan/masa-percobaan/export', [KaryawanController::class, 'probationExport'])->name('admin.karyawan.probation.export');
+        Route::post('/admin/karyawan/masa-percobaan/unlock', [KaryawanController::class, 'probationUnlock'])->name('admin.karyawan.probation.unlock')->middleware('throttle:5,1');
+        Route::post('/admin/karyawan/masa-percobaan/lock', [KaryawanController::class, 'probationLock'])->name('admin.karyawan.probation.lock');
 
         // Attendance - Read Only
         Route::get('/admin/attendance', [AttendanceController::class, 'index'])->name('admin.attendance.index');
