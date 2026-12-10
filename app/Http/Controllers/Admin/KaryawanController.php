@@ -38,7 +38,7 @@ class KaryawanController extends Controller
         return view('admin.karyawan.index');
     }
 
-    public function updateOperatorSalaryBase(Request $request)
+    public function updateSalaryBase(Request $request)
     {
         abort_unless(Auth::user()?->role === 'manager', 403);
 
@@ -46,13 +46,11 @@ class KaryawanController extends Controller
             'salary_base' => ['required', 'numeric', 'min:0'],
         ]);
 
-        $updated = Karyawans::whereHas('position', function ($query) {
-            $query->where('name', 'Operator');
-        })->update(['salary_base' => $validated['salary_base']]);
+        $updated = Karyawans::query()->update(['salary_base' => $validated['salary_base']]);
 
         return redirect()->route('admin.karyawan.index')->with(
             'success',
-            "Salary base {$updated} karyawan Operator berhasil diperbarui."
+            "Salary base {$updated} karyawan (semua jabatan) berhasil diperbarui."
         );
     }
 
@@ -246,14 +244,6 @@ class KaryawanController extends Controller
                 'success' => false,
                 'message' => 'Karyawan tidak ditemukan'
             ], 404);
-        }
-
-        // Detail karyawan probation ikut terkunci PIN halaman masa percobaan.
-        if ($karyawan->employment_status === 'Probation' && $this->probationLocked()) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Akses masa percobaan terkunci. Masukkan PIN terlebih dahulu.'
-            ], 403);
         }
 
         // Convert to array (dates are already Y-m-d strings since model doesn't cast)

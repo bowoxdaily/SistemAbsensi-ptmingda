@@ -347,14 +347,22 @@
             <div class="alert alert-success">{{ session('success') }}</div>
         @endif
 
+        @if($errors->any())
+            <div class="alert alert-danger">
+                @foreach($errors->all() as $error)
+                    <div>{{ $error }}</div>
+                @endforeach
+            </div>
+        @endif
+
         <!-- Karyawan List Card -->
         <div class="card">
             <div class="card-header d-flex justify-content-between align-items-center">
                 <h5 class="mb-0">Data Karyawan</h5>
                 <div class="d-flex align-items-center gap-2 flex-wrap justify-content-end">
                     @if(Auth::user()->role === 'manager')
-                        <button type="button" class="btn btn-sm btn-warning" data-bs-toggle="modal" data-bs-target="#operatorSalaryModal">
-                            <i class="bx bx-edit-alt me-1"></i><span class="d-none d-md-inline">Atur UMK Operator</span><span class="d-md-none">UMK</span>
+                        <button type="button" class="btn btn-sm btn-warning" data-bs-toggle="modal" data-bs-target="#positionSalaryModal">
+                            <i class="bx bx-edit-alt me-1"></i><span class="d-none d-md-inline">Atur Gaji UMK</span><span class="d-md-none">UMK</span>
                         </button>
                     @endif
                     <div class="d-flex align-items-center gap-2">
@@ -424,23 +432,23 @@
         </div>
     </div>
 
-    <div class="modal fade" id="operatorSalaryModal" tabindex="-1" aria-hidden="true">
+    <div class="modal fade" id="positionSalaryModal" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered">
             <div class="modal-content">
-                <form method="POST" action="{{ route('admin.karyawan.update-operator-salary-base') }}">
+                <form method="POST" action="{{ route('admin.karyawan.update-salary-base') }}">
                     @csrf
                     <div class="modal-header">
-                        <h5 class="modal-title">Update UMK Operator</h5>
+                        <h5 class="modal-title">Atur Gaji UMK</h5>
                         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
                     </div>
                     <div class="modal-body">
-                        <label for="operator_salary_base" class="form-label">Salary base baru (Rp)</label>
-                        <input type="number" name="salary_base" id="operator_salary_base" class="form-control" min="0" step="0.01" required>
-                        <small class="text-muted">Hanya posisi persis “Operator” yang diperbarui.</small>
+                        <label for="bulk_salary_base" class="form-label">Salary base baru (Rp)</label>
+                        <input type="number" name="salary_base" id="bulk_salary_base" class="form-control" min="0" step="0.01" required>
+                        <small class="text-muted">Berlaku untuk semua karyawan di semua jabatan.</small>
                     </div>
                     <div class="modal-footer">
                         <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Batal</button>
-                        <button class="btn btn-warning" type="submit" onclick="return confirm('Update salary base semua karyawan dengan posisi Operator?')">Update Semua Operator</button>
+                        <button class="btn btn-warning" type="submit" onclick="return confirm('Update salary base SEMUA karyawan di semua jabatan?')">Update Semua</button>
                     </div>
                 </form>
             </div>
