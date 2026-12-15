@@ -5,15 +5,31 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Exports\LeaveExport;
 use App\Models\Leave;
+use App\Services\LeaveAttendanceSync;
 use App\Services\WhatsAppService;
 use Maatwebsite\Excel\Facades\Excel;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Log;
 
 class LeaveController extends Controller
 {
+    private const MANAGER_ROLES = ['manager', 'admin', 'superadmin'];
+
+    private function denyUnlessManager()
+    {
+        if (!Auth::check() || !in_array(Auth::user()->role, self::MANAGER_ROLES, true)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Unauthorized action.'
+            ], 403);
+        }
+
+        return null;
+    }
+
     /**
      * Display list of leave requests
      */
@@ -45,7 +61,7 @@ class LeaveController extends Controller
             $query->whereDate('end_date', '<=', $request->end_date);
         }
 
-        $leaves = $query->paginate(20);
+        $leaves = $query->paginate(20)->withQueryString();
 
         // Statistics
         $stats = [
@@ -76,11 +92,8 @@ class LeaveController extends Controller
     public function show($id)
     {
         // Security check
-        if (!Auth::check() || Auth::user()->role !== 'admin' && Auth::user()->role !== 'superadmin') {
-            return response()->json([
-                'success' => false,
-                'message' => 'Unauthorized action.'
-            ], 403);
+        if ($denied = $this->denyUnlessManager()) {
+            return $denied;
         }
 
         try {
@@ -104,11 +117,8 @@ class LeaveController extends Controller
     public function approve($id)
     {
         // Security check
-        if (!Auth::check() || Auth::user()->role !== 'admin' && Auth::user()->role !== 'superadmin') {
-            return response()->json([
-                'success' => false,
-                'message' => 'Unauthorized action.'
-            ], 403);
+        if ($denied = $this->denyUnlessManager()) {
+            return $denied;
         }
 
         try {
@@ -121,11 +131,15 @@ class LeaveController extends Controller
                 ], 422);
             }
 
-            $leave->update([
-                'status' => 'approved',
-                'approved_by' => Auth::id(),
-                'approved_at' => now(),
-            ]);
+            DB::transaction(function () use ($leave) {
+                $leave->update([
+                    'status' => 'approved',
+                    'approved_by' => Auth::id(),
+                    'approved_at' => now(),
+                ]);
+
+                (new LeaveAttendanceSync())->apply($leave);
+            });
 
             // Load relations for WhatsApp notification
             $leave->load(['employee', 'approver']);
@@ -157,11 +171,8 @@ class LeaveController extends Controller
     public function reject(Request $request, $id)
     {
         // Security check
-        if (!Auth::check() || Auth::user()->role !== 'admin' && Auth::user()->role !== 'superadmin') {
-            return response()->json([
-                'success' => false,
-                'message' => 'Unauthorized action.'
-            ], 403);
+        if ($denied = $this->denyUnlessManager()) {
+            return $denied;
         }
 
         try {
@@ -221,11 +232,8 @@ class LeaveController extends Controller
     public function destroy($id)
     {
         // Security check
-        if (!Auth::check() || Auth::user()->role !== 'admin' && Auth::user()->role !== 'superadmin') {
-            return response()->json([
-                'success' => false,
-                'message' => 'Unauthorized action.'
-            ], 403);
+        if ($denied = $this->denyUnlessManager()) {
+            return $denied;
         }
 
         try {
@@ -236,7 +244,10 @@ class LeaveController extends Controller
                 Storage::disk()->delete($leave->attachment);
             }
 
-            $leave->delete();
+            DB::transaction(function () use ($leave) {
+                (new LeaveAttendanceSync())->revert($leave);
+                $leave->delete();
+            });
 
             return response()->json([
                 'success' => true,

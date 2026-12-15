@@ -1237,8 +1237,8 @@
                             <h6 class="text-primary mb-3 mt-4">Cuti Tahunan</h6>
                             <table class="table table-sm table-borderless">
                                 <tr><th width="45%">Hak Cuti</th><td id="detailAnnualLeaveEntitlement">-</td></tr>
-                                <tr><th>Hutang sebelum hak aktif</th><td id="detailAnnualLeaveDebt">-</td></tr>
-                                <tr><th>Tanggal hutang</th><td id="detailAnnualLeaveDebtDates">-</td></tr>
+                                <tr><th>Hutang Cuti Tahunan</th><td id="detailAnnualLeaveDebt">-</td></tr>
+                                <tr><th>Tanggal Hutang Cuti Tahunan</th><td id="detailAnnualLeaveDebtDates">-</td></tr>
                                 <tr><th>Periode Hak</th><td id="detailAnnualLeavePeriod">-</td></tr>
                                 <tr><th>Terpakai</th><td id="detailAnnualLeaveUsed">-</td></tr>
                                 <tr><th>Tanggal pemakaian</th><td id="detailAnnualLeaveUsedDates">-</td></tr>

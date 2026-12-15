@@ -134,6 +134,7 @@ Route::middleware(['web', 'auth'])->prefix('karyawan')->group(function () {
     Route::get('/master-data', [KaryawanController::class, 'getMasterData']);
     Route::get('/status-report', [KaryawanController::class, 'statusReport']);
     Route::get('/probation', [KaryawanController::class, 'probationList']);
+    Route::get('/bpjs', [KaryawanController::class, 'bpjsList']);
     Route::get('/', [KaryawanController::class, 'index']);
     Route::get('/{id}', [KaryawanController::class, 'show']);
     Route::get('/{id}/profile-photo/download', [KaryawanController::class, 'downloadProfilePhoto']);
@@ -143,6 +144,7 @@ Route::middleware(['web', 'auth'])->prefix('karyawan')->group(function () {
 Route::middleware(['web', 'auth', 'admin'])->prefix('karyawan')->group(function () {
     Route::post('/', [KaryawanController::class, 'store']);
     Route::put('/{id}', [KaryawanController::class, 'update']);
+    Route::put('/{id}/bpjs', [KaryawanController::class, 'bpjsUpdate']);
     Route::post('/{id}/profile-photo', [KaryawanController::class, 'updateProfilePhoto']);
     Route::delete('/{id}', [KaryawanController::class, 'destroy']);
     Route::post('/parse-address', [KaryawanController::class, 'parseAddress']);

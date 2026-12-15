@@ -5,11 +5,13 @@ namespace App\Http\Controllers\Employee;
 use App\Http\Controllers\Controller;
 use App\Models\Leave;
 use App\Models\Employee;
+use App\Services\AnnualLeaveService;
 use App\Services\WhatsAppService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\ValidationException;
 use Carbon\Carbon;
 
 class LeaveController extends Controller
@@ -72,17 +74,42 @@ class LeaveController extends Controller
         $employee = Employee::where('user_id', Auth::id())->firstOrFail();
 
         $validated = $request->validate([
-            'leave_type' => 'required|in:cuti,izin,sakit,cuti_umrah,cuti_menikah,cuti_duka,cuti_hamil,cuti_istri_melahirkan,cuti_tahunan,cuti_keguguran,cuti_baptis_anak,cuti_khitanan_anak,cuti_menikahkan_anak,cuti_nasional',
+            'leave_type' => 'required|in:' . implode(',', Leave::attendanceStatuses()),
             'start_date' => 'required|date|after_or_equal:today',
             'end_date' => 'required|date|after_or_equal:start_date',
             'reason' => 'required|string|max:500',
             'attachment' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:2048', // Max 2MB
         ]);
 
+        // Tanggal yang sudah diajukan (pending/approved) tidak boleh diajukan lagi.
+        $overlap = Leave::where('employee_id', $employee->id)
+            ->whereIn('status', ['pending', 'approved'])
+            ->whereDate('start_date', '<=', $validated['end_date'])
+            ->whereDate('end_date', '>=', $validated['start_date'])
+            ->exists();
+
+        if ($overlap) {
+            throw ValidationException::withMessages([
+                'start_date' => 'Tanggal yang dipilih bentrok dengan pengajuan cuti/izin lain yang masih pending atau sudah disetujui.',
+            ]);
+        }
+
         // Calculate total days
         $startDate = Carbon::parse($validated['start_date']);
         $endDate = Carbon::parse($validated['end_date']);
         $totalDays = $startDate->diffInDays($endDate) + 1;
+
+        // Kuota cuti tahunan: sisa = hak - hutang - terpakai - approved yang belum tercatat di absensi.
+        if ($validated['leave_type'] === 'cuti_tahunan') {
+            $quota = app(AnnualLeaveService::class)->summary($employee);
+            $requested = Leave::weekdayCount($startDate, $endDate);
+
+            if ($quota['period_start'] && $requested > $quota['remaining']) {
+                throw ValidationException::withMessages([
+                    'leave_type' => "Sisa cuti tahunan tidak cukup: diminta {$requested} hari kerja, sisa {$quota['remaining']} hari.",
+                ]);
+            }
+        }
 
         // Handle file upload
         $attachmentPath = null;

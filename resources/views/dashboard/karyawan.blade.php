@@ -118,6 +118,10 @@
                                 <span>Sisa Cuti Tahunan</span>
                                 <h3 class="card-title text-nowrap mb-1">{{ max(0, $cutiTersedia - $cutiTerpakai) }} Hari</h3>
                                 <small class="text-muted fw-semibold">Dari {{ $cutiTersedia }} hari</small>
+                                @if ($cutiTersedia == 0 && $cutiHutang > 0)
+                                    <small class="text-warning d-block fw-semibold">Belum berhak cuti - hutang cuti
+                                        {{ $cutiHutang }} hari, dipotong dari hak pertama</small>
+                                @endif
                                 <div class="progress mt-2" style="height: 6px;">
                                     <div class="progress-bar bg-info"
                                         style="width: {{ $cutiTersedia ? min(100, max(0, (($cutiTersedia - $cutiTerpakai) / $cutiTersedia) * 100)) : 0 }}%">
@@ -189,6 +193,10 @@
                                                     <span class="badge bg-label-secondary">Sakit</span>
                                                 @elseif($absensi->status == 'cuti')
                                                     <span class="badge bg-label-primary">Cuti</span>
+                                                @elseif($absensi->status == 'cuti_tahunan' && $employee->join_date && \Carbon\Carbon::parse($absensi->attendance_date)->lt(\Carbon\Carbon::parse($employee->join_date)->addYear()))
+                                                    <span class="badge bg-label-warning">Hutang Cuti</span>
+                                                @elseif($absensi->status == 'cuti_tahunan')
+                                                    <span class="badge bg-label-primary">Cuti Tahunan</span>
                                                 @else
                                                     <span
                                                         class="badge bg-label-danger">{{ ucfirst($absensi->status) }}</span>
@@ -241,6 +249,10 @@
                                                     <span class="badge bg-secondary">Sakit</span>
                                                 @elseif($absensi->status == 'cuti')
                                                     <span class="badge bg-primary">Cuti</span>
+                                                @elseif($absensi->status == 'cuti_tahunan' && $employee->join_date && \Carbon\Carbon::parse($absensi->attendance_date)->lt(\Carbon\Carbon::parse($employee->join_date)->addYear()))
+                                                    <span class="badge bg-warning text-dark">Hutang Cuti</span>
+                                                @elseif($absensi->status == 'cuti_tahunan')
+                                                    <span class="badge bg-primary">Cuti Tahunan</span>
                                                 @else
                                                     <span class="badge bg-danger">{{ ucfirst($absensi->status) }}</span>
                                                 @endif

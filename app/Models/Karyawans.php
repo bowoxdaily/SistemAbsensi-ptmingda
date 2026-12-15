@@ -55,6 +55,11 @@ class Karyawans extends Model
         'tax_npwp',
         'bpjs_kesehatan',
         'bpjs_ketenagakerjaan',
+        'bpjs_faskes',
+        'bpjs_kesehatan_registered_at',
+        'bpjs_ketenagakerjaan_registered_at',
+        'bpjs_updated_at',
+        'bpjs_updated_by',
         'address',
         'city',
         'province',
@@ -82,6 +87,9 @@ class Karyawans extends Model
         'tanggal_gagal_probation' => 'date',
         'tanggal_pending'         => 'date',
         'probation_decided_at'    => 'datetime',
+        'bpjs_kesehatan_registered_at' => 'datetime',
+        'bpjs_ketenagakerjaan_registered_at' => 'datetime',
+        'bpjs_updated_at' => 'datetime',
         'salary_base' => 'decimal:2',
         'allowance_position' => 'decimal:2',
         'bonus' => 'decimal:2',
@@ -127,6 +135,11 @@ class Karyawans extends Model
     public function probationDecider(): BelongsTo
     {
         return $this->belongsTo(User::class, 'probation_decided_by');
+    }
+
+    public function bpjsUpdater(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'bpjs_updated_by');
     }
 
     public function supervisor(): BelongsTo
@@ -318,6 +331,30 @@ class Karyawans extends Model
         }
 
         return false;
+    }
+
+    /**
+     * Karyawan aktif yang data BPJS-nya belum lengkap.
+     * Dipakai halaman Data BPJS (list + export).
+     *
+     * @param  string|null  $search
+     * @param  int|null     $departmentId
+     */
+    public function scopeBpjsIncomplete($query, ?string $search = null, $departmentId = null)
+    {
+        return $query
+            ->where('status', 'active')
+            ->when($search, fn ($q) => $q->where(function ($q2) use ($search) {
+                $q2->where('name', 'like', "%{$search}%")
+                    ->orWhere('employee_code', 'like', "%{$search}%")
+                    ->orWhere('nik', 'like', "%{$search}%");
+            }))
+            ->when($departmentId, fn ($q) => $q->where('department_id', $departmentId))
+            ->where(function ($q) {
+                foreach (['bpjs_kesehatan', 'bpjs_ketenagakerjaan', 'bpjs_faskes'] as $field) {
+                    $q->orWhereNull($field)->orWhereRaw("TRIM(CAST(`{$field}` AS CHAR)) = ''");
+                }
+            });
     }
 
     /**

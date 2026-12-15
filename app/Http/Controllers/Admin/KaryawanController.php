@@ -142,6 +142,7 @@ class KaryawanController extends Controller
             'tax_npwp' => 'nullable|string|max:20',
             'bpjs_kesehatan' => 'nullable|string|max:20',
             'bpjs_ketenagakerjaan' => 'nullable|string|max:20',
+            'bpjs_faskes' => 'nullable|string|max:100',
             'address' => 'required|string',
             'city' => 'required|string|max:50',
             'province' => 'required|string|max:50',
@@ -278,7 +279,10 @@ class KaryawanController extends Controller
             }
         }
         $leaveEnd = $leaveStart?->copy()->addYear()->subDay();
-        $annualLeaveDebtDates = $leaveStart && $joinDate && $leaveStart->equalTo($firstEntitlementDate)
+        // Hutang cuti = cuti tahunan yang diambil sebelum hak cuti aktif (sebelum 1 tahun masa kerja).
+        // Sebelum hak aktif ($leaveStart null) hutang tetap dihitung; berhenti setelah periode hak pertama selesai.
+        $isDebtPeriod = !$leaveStart || $leaveStart->equalTo($firstEntitlementDate);
+        $annualLeaveDebtDates = $joinDate && $firstEntitlementDate && $isDebtPeriod
             ? Attendance::query()
                 ->where('employee_id', $karyawan->id)
                 ->where('status', 'cuti_tahunan')
@@ -370,6 +374,7 @@ class KaryawanController extends Controller
             'tax_npwp' => 'nullable|string|max:20',
             'bpjs_kesehatan' => 'nullable|string|max:20',
             'bpjs_ketenagakerjaan' => 'nullable|string|max:20',
+            'bpjs_faskes' => 'nullable|string|max:100',
             'address' => 'required|string',
             'city' => 'required|string|max:50',
             'province' => 'required|string|max:50',
@@ -918,6 +923,162 @@ class KaryawanController extends Controller
         }
 
         return view('admin.karyawan.masa-percobaan');
+    }
+
+    /**
+     * Halaman Data BPJS (web): pendataan no. BPJS + faskes karyawan.
+     */
+    public function bpjsPage()
+    {
+        return view('admin.karyawan.bpjs');
+    }
+
+    /**
+     * API: daftar karyawan + status kelengkapan data BPJS.
+     */
+    public function bpjsList(Request $request)
+    {
+        $perPage      = $request->get('per_page', 25);
+        $search       = trim((string) $request->get('search', ''));
+        $departmentId = $request->get('department_id');
+        $incomplete   = (bool) $request->get('incomplete', 1);
+
+        $base = Karyawans::query()
+            ->when($search, fn ($q) => $q->where(function ($q2) use ($search) {
+                $q2->where('name', 'like', "%{$search}%")
+                    ->orWhere('employee_code', 'like', "%{$search}%")
+                    ->orWhere('nik', 'like', "%{$search}%");
+            }))
+            ->when($departmentId, fn ($q) => $q->where('department_id', $departmentId))
+            ->where('status', 'active');
+
+        $summary = [
+            'total'                 => (clone $base)->count(),
+            'belum_lengkap'         => (clone $base)->bpjsIncomplete()->count(),
+            'tanpa_kesehatan'       => (clone $base)->where(fn ($q) => $q->whereNull('bpjs_kesehatan')->orWhere('bpjs_kesehatan', ''))->count(),
+            'tanpa_ketenagakerjaan' => (clone $base)->where(fn ($q) => $q->whereNull('bpjs_ketenagakerjaan')->orWhere('bpjs_ketenagakerjaan', ''))->count(),
+            'tanpa_faskes'          => (clone $base)->where(fn ($q) => $q->whereNull('bpjs_faskes')->orWhere('bpjs_faskes', ''))->count(),
+        ];
+
+        $query = ($incomplete ? (clone $base)->bpjsIncomplete($search, $departmentId) : clone $base)
+            ->with(['department', 'position', 'bpjsUpdater:id,name'])
+            ->orderBy('employee_code');
+
+        if ($perPage === 'all') {
+            $items = $query->get();
+            $payload = [
+                'data' => $items->map(fn (Karyawans $e) => $this->bpjsRow($e)),
+                'meta' => [
+                    'current_page' => 1,
+                    'last_page'    => 1,
+                    'per_page'     => 'all',
+                    'from'         => $items->count() ? 1 : 0,
+                    'to'           => $items->count(),
+                    'total'        => $items->count(),
+                ],
+            ];
+        } else {
+            $paginator = $query->paginate((int) $perPage);
+            $payload = [
+                'data' => collect($paginator->items())->map(fn (Karyawans $e) => $this->bpjsRow($e)),
+                'meta' => [
+                    'current_page' => $paginator->currentPage(),
+                    'last_page'    => $paginator->lastPage(),
+                    'per_page'     => $paginator->perPage(),
+                    'from'         => $paginator->firstItem(),
+                    'to'           => $paginator->lastItem(),
+                    'total'        => $paginator->total(),
+                ],
+            ];
+        }
+
+        return response()->json(['success' => true] + $payload + ['summary' => $summary]);
+    }
+
+    /**
+     * API: update 3 field BPJS + audit timestamp.
+     * Tanggal daftar hanya diisi saat field sebelumnya kosong.
+     */
+    public function bpjsUpdate(Request $request, $id)
+    {
+        $karyawan = Karyawans::find($id);
+
+        if (!$karyawan) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Karyawan tidak ditemukan'
+            ], 404);
+        }
+
+        $validator = Validator::make($request->all(), [
+            'bpjs_kesehatan'       => 'nullable|string|max:20',
+            'bpjs_ketenagakerjaan' => 'nullable|string|max:20',
+            'bpjs_faskes'          => 'nullable|string|max:100',
+        ], [
+            'bpjs_kesehatan.max'       => 'Nomor BPJS Kesehatan maksimal 20 karakter',
+            'bpjs_ketenagakerjaan.max' => 'Nomor BPJS Ketenagakerjaan maksimal 20 karakter',
+            'bpjs_faskes.max'          => 'Nama faskes maksimal 100 karakter',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Validasi gagal',
+                'errors'  => $validator->errors()
+            ], 422);
+        }
+
+        $now  = now();
+        $data = [];
+
+        foreach (['bpjs_kesehatan', 'bpjs_ketenagakerjaan', 'bpjs_faskes'] as $field) {
+            if (!$request->has($field)) {
+                continue;
+            }
+            $value = trim((string) $request->input($field));
+            $data[$field] = $value === '' ? null : $value;
+        }
+
+        if (!empty($data['bpjs_kesehatan']) && blank($karyawan->bpjs_kesehatan)) {
+            $data['bpjs_kesehatan_registered_at'] = $now;
+        }
+        if (!empty($data['bpjs_ketenagakerjaan']) && blank($karyawan->bpjs_ketenagakerjaan)) {
+            $data['bpjs_ketenagakerjaan_registered_at'] = $now;
+        }
+
+        $data['bpjs_updated_at'] = $now;
+        $data['bpjs_updated_by'] = Auth::id();
+
+        $karyawan->update($data);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Data BPJS berhasil diperbarui',
+            'data'    => $this->bpjsRow($karyawan->fresh(['department', 'position', 'bpjsUpdater:id,name'])),
+        ]);
+    }
+
+    /**
+     * Baris data BPJS untuk response API / halaman Data BPJS.
+     */
+    private function bpjsRow(Karyawans $e): array
+    {
+        return [
+            'id'                                 => $e->id,
+            'employee_code'                      => $e->employee_code,
+            'name'                               => $e->name,
+            'nik'                                => $e->nik,
+            'department'                         => $e->department->name ?? null,
+            'position'                           => $e->position->name ?? null,
+            'employment_status'                  => $e->employment_status,
+            'bpjs_kesehatan'                     => $e->bpjs_kesehatan,
+            'bpjs_ketenagakerjaan'               => $e->bpjs_ketenagakerjaan,
+            'bpjs_faskes'                        => $e->bpjs_faskes,
+            'bpjs_kesehatan_registered_at'       => optional($e->bpjs_kesehatan_registered_at)->toDateTimeString(),
+            'bpjs_ketenagakerjaan_registered_at' => optional($e->bpjs_ketenagakerjaan_registered_at)->toDateTimeString(),
+            'bpjs_updated_at'                    => optional($e->bpjs_updated_at)->toDateTimeString(),
+            'bpjs_updated_by'                    => $e->bpjsUpdater->name ?? null,
+        ];
     }
 
     /**

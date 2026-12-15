@@ -162,7 +162,11 @@
                                                     @elseif($attendance->status == 'cuti_hamil')
                                                         <span class="badge bg-info">Cuti Hamil</span>
                                                     @elseif($attendance->status == 'cuti_tahunan')
-                                                        <span class="badge bg-primary">Cuti Tahunan</span>
+                                                        @if ($employee->join_date && \Carbon\Carbon::parse($attendance->attendance_date)->lt(\Carbon\Carbon::parse($employee->join_date)->addYear()))
+                                                            <span class="badge bg-warning text-dark">Hutang Cuti</span>
+                                                        @else
+                                                            <span class="badge bg-primary">Cuti Tahunan</span>
+                                                        @endif
                                                     @elseif($attendance->status == 'izin')
                                                         <span class="badge bg-info">Izin</span>
                                                     @elseif($attendance->status == 'sakit')
@@ -241,7 +245,11 @@
                                                     @elseif($attendance->status == 'cuti_hamil')
                                                         <span class="badge bg-info">Cuti Hamil</span>
                                                     @elseif($attendance->status == 'cuti_tahunan')
-                                                        <span class="badge bg-primary">Cuti Tahunan</span>
+                                                        @if ($employee->join_date && \Carbon\Carbon::parse($attendance->attendance_date)->lt(\Carbon\Carbon::parse($employee->join_date)->addYear()))
+                                                            <span class="badge bg-warning text-dark">Hutang Cuti</span>
+                                                        @else
+                                                            <span class="badge bg-primary">Cuti Tahunan</span>
+                                                        @endif
                                                     @elseif($attendance->status == 'izin')
                                                         <span class="badge bg-info">Izin</span>
                                                     @elseif($attendance->status == 'sakit')
@@ -605,6 +613,10 @@
 @push('scripts')
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <script>
+        const employeeEntitlementDate = @json($employee->join_date ? \Carbon\Carbon::parse($employee->join_date)->addYear()->toDateString() : null);
+        const APP_TIMEZONE = @json(config('app.timezone'));
+        const toAppDate = (value) => new Date(value).toLocaleDateString('en-CA', { timeZone: APP_TIMEZONE });
+
         $(document).ready(function() {
             // Auto submit on filter change
             $('#monthFilter, #yearFilter, #statusFilter').on('change', function() {
@@ -631,6 +643,18 @@
                     success: function(response) {
                         if (response.success) {
                             const data = response.data;
+                            const isAnnualLeaveDebt = data.status === 'cuti_tahunan' && employeeEntitlementDate
+                                && toAppDate(data.attendance_date) < employeeEntitlementDate;
+                            const statusLabel = data.status === 'cuti_tahunan'
+                                ? (isAnnualLeaveDebt ? 'HUTANG CUTI' : 'CUTI TAHUNAN')
+                                : String(data.status).replace(/_/g, ' ').toUpperCase();
+                            const statusClass = isAnnualLeaveDebt ? 'warning' :
+                                data.status == 'hadir' ? 'success' :
+                                data.status == 'terlambat' ? 'warning' :
+                                data.status == 'cuti' ? 'primary' :
+                                data.status == 'izin' ? 'info' :
+                                data.status == 'sakit' ? 'secondary' :
+                                data.status == 'alpha' ? 'danger' : 'dark';
                             let html = `
                                 <div class="row">
                                     <div class="col-md-6 mb-3">
@@ -650,14 +674,7 @@
                                             </tr>
                                             <tr>
                                                 <td><strong>Status</strong></td>
-                                                <td>: <span class="badge bg-${
-                                                    data.status == 'hadir' ? 'success' :
-                                                    data.status == 'terlambat' ? 'warning' :
-                                                    data.status == 'cuti' ? 'primary' :
-                                                    data.status == 'izin' ? 'info' :
-                                                    data.status == 'sakit' ? 'secondary' :
-                                                    data.status == 'alpha' ? 'danger' : 'dark'
-                                                }">${data.status.toUpperCase()}</span></td>
+                                                <td>: <span class="badge bg-${statusClass}">${statusLabel}</span></td>
                                             </tr>
                                             <tr>
                                                 <td><strong>Terlambat</strong></td>

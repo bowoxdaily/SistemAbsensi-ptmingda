@@ -190,6 +190,13 @@ class AttendanceExport implements FromCollection, WithHeadings, WithMapping, Wit
         $employeeCode = $employee->employee_code ?? '-';
         $totalHadir = $this->totalHadirByEmployee[$employeeCode] ?? 0;
 
+        $statusLabel = strtoupper((string) ($attendance->status ?? '-'));
+
+        if ($attendance->status === 'cuti_tahunan' && $employee?->join_date
+            && Carbon::parse($attendance->attendance_date)->lt(Carbon::parse($employee->join_date)->addYear())) {
+            $statusLabel = 'HUTANG CUTI';
+        }
+
         if (isset($attendance->is_weekend_placeholder) && $attendance->is_weekend_placeholder) {
             $this->weekendRows[] = $this->rowNumber + 1;
 
@@ -223,7 +230,7 @@ class AttendanceExport implements FromCollection, WithHeadings, WithMapping, Wit
             $attendance->check_in ? Carbon::parse($attendance->check_in)->format('H:i') : '-',
             $attendance->check_out ? Carbon::parse($attendance->check_out)->format('H:i') : '-',
             $this->formatWorkSchedule($employee),
-            strtoupper((string) ($attendance->status ?? '-')),
+            $statusLabel,
             $attendance->status === 'terlambat' && $attendance->late_minutes > 0 ? $attendance->late_minutes . ' menit' : '-',
             $attendance->overtime_minutes > 0 ? $attendance->overtime_minutes . ' menit' : '-',
             $totalHadir,

@@ -50,13 +50,13 @@ class AttendanceObserver
         );
 
         // If oldStatus exists, decrement it
-        if ($oldStatus && isset($summary->{$oldStatus})) {
-            $summary->{$oldStatus} = max(0, $summary->{$oldStatus} - 1);
+        if ($oldStatus && $summary->isFillable($oldStatus)) {
+            $summary->{$oldStatus} = max(0, ($summary->{$oldStatus} ?? 0) - 1);
         }
 
         // If newStatus exists, increment it
-        if ($newStatus && isset($summary->{$newStatus})) {
-            $summary->{$newStatus} += 1;
+        if ($newStatus && $summary->isFillable($newStatus)) {
+            $summary->{$newStatus} = ($summary->{$newStatus} ?? 0) + 1;
         }
 
         $summary->save();

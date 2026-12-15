@@ -178,6 +178,8 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/admin/karyawan', [KaryawanController::class, 'dashboard'])->name('admin.karyawan.index');
         Route::get('/admin/karyawan/export', [KaryawanController::class, 'export'])->name('admin.karyawan.export');
         Route::get('/admin/karyawan/masa-percobaan', [KaryawanController::class, 'probationPage'])->name('admin.karyawan.probation');
+        Route::get('/admin/karyawan/bpjs', [KaryawanController::class, 'bpjsPage'])->name('admin.karyawan.bpjs');
+
         Route::get('/admin/karyawan/masa-percobaan/export', [KaryawanController::class, 'probationExport'])->name('admin.karyawan.probation.export');
         Route::post('/admin/karyawan/masa-percobaan/unlock', [KaryawanController::class, 'probationUnlock'])->name('admin.karyawan.probation.unlock')->middleware('throttle:5,1');
         Route::post('/admin/karyawan/masa-percobaan/lock', [KaryawanController::class, 'probationLock'])->name('admin.karyawan.probation.lock');

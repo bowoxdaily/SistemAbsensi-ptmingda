@@ -102,12 +102,11 @@
                                 <label class="form-label">Jenis</label>
                                 <select name="leave_type" class="form-select">
                                     <option value="">Semua Jenis</option>
-                                    <option value="cuti" {{ request('leave_type') == 'cuti' ? 'selected' : '' }}>Cuti
-                                    </option>
-                                    <option value="izin" {{ request('leave_type') == 'izin' ? 'selected' : '' }}>Izin
-                                    </option>
-                                    <option value="sakit" {{ request('leave_type') == 'sakit' ? 'selected' : '' }}>Sakit
-                                    </option>
+                                    @foreach (\App\Models\Leave::labels() as $typeKey => $typeLabel)
+                                        <option value="{{ $typeKey }}"
+                                            {{ request('leave_type') == $typeKey ? 'selected' : '' }}>{{ $typeLabel }}
+                                        </option>
+                                    @endforeach
                                 </select>
                             </div>
                             <div class="col-md-3 col-sm-6">
@@ -176,21 +175,7 @@
                                     </div>
                                 </td>
                                 <td>
-                                    @if ($leave->leave_type == 'cuti')
-                                        <span class="badge bg-label-primary">
-                                            <i class='bx bx-calendar'></i> Cuti
-                                        </span>
-                                    @elseif($leave->leave_type == 'cuti_umrah')
-                                        <span class="badge bg-label-success">Cuti Umrah</span>
-                                    @elseif($leave->leave_type == 'izin')
-                                        <span class="badge bg-label-info">
-                                            <i class='bx bx-time-five'></i> Izin
-                                        </span>
-                                    @else
-                                        <span class="badge bg-label-warning">
-                                            <i class='bx bx-first-aid'></i> Sakit
-                                        </span>
-                                    @endif
+                                    <span class="badge {{ $leave->type_badge_class }}">{{ $leave->type_label }}</span>
                                 </td>
                                 <td>
                                     <small>{{ \Carbon\Carbon::parse($leave->start_date)->format('d M Y') }}</small><br>
@@ -236,7 +221,7 @@
                                                 </button>
                                                 <button class="dropdown-item reject-leave" data-id="{{ $leave->id }}"
                                                     data-employee="{{ $leave->employee->name }}"
-                                                    data-type="{{ ucfirst($leave->leave_type) }}"
+                                                    data-type="{{ $leave->type_label }}"
                                                     data-dates="{{ \Carbon\Carbon::parse($leave->start_date)->format('d M Y') }} - {{ \Carbon\Carbon::parse($leave->end_date)->format('d M Y') }}">
                                                     <i class="bx bx-x me-1"></i> Tolak
                                                 </button>
@@ -290,15 +275,7 @@
                         </div>
 
                         <div class="mb-2">
-                            @if ($leave->leave_type == 'cuti')
-                                <span class="badge bg-label-primary"><i class='bx bx-calendar'></i> Cuti</span>
-                            @elseif($leave->leave_type == 'cuti_umrah')
-                                <span class="badge bg-label-success">Cuti Umrah</span>
-                            @elseif($leave->leave_type == 'izin')
-                                <span class="badge bg-label-info"><i class='bx bx-time-five'></i> Izin</span>
-                            @else
-                                <span class="badge bg-label-warning"><i class='bx bx-first-aid'></i> Sakit</span>
-                            @endif
+                            <span class="badge {{ $leave->type_badge_class }}">{{ $leave->type_label }}</span>
                             <strong>{{ $leave->total_days }} hari</strong>
                         </div>
 
@@ -317,7 +294,7 @@
                                 </button>
                                 <button class="btn btn-sm btn-danger reject-leave" data-id="{{ $leave->id }}"
                                     data-employee="{{ $leave->employee->name }}"
-                                    data-type="{{ ucfirst($leave->leave_type) }}"
+                                    data-type="{{ $leave->type_label }}"
                                     data-dates="{{ \Carbon\Carbon::parse($leave->start_date)->format('d M Y') }} - {{ \Carbon\Carbon::parse($leave->end_date)->format('d M Y') }}">
                                     <i class='bx bx-x'></i> Tolak
                                 </button>
@@ -368,6 +345,27 @@
 
 @push('scripts')
     <script>
+        const LEAVE_TYPE_LABELS = @json(\App\Models\Leave::labels());
+        const LEAVE_BADGE_BY_TYPE = {
+            izin: 'bg-label-info',
+            sakit: 'bg-label-warning',
+            cuti_umrah: 'bg-label-success',
+        };
+
+        // Escaping wajib: reason & rejection_reason diisi user dan dirender via innerHTML.
+        function esc(v) {
+            return String(v ?? '')
+                .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+        }
+
+        function renderTypeBadge(type) {
+            const label = LEAVE_TYPE_LABELS[type] || String(type ?? '').replace(/_/g, ' ');
+            const badgeClass = LEAVE_BADGE_BY_TYPE[type] || 'bg-label-primary';
+
+            return `<span class="badge ${badgeClass}">${esc(label)}</span>`;
+        }
+
         $(document).ready(function() {
             // View Leave Detail
             $(document).on('click', '.view-leave', function() {
@@ -400,11 +398,7 @@
                                 '<span class="badge bg-label-success"><i class="bx bx-check-circle"></i> Disetujui</span>' :
                                 '<span class="badge bg-label-danger"><i class="bx bx-x-circle"></i> Ditolak</span>';
 
-                            const typeBadge = leave.leave_type === 'cuti' ?
-                                '<span class="badge bg-label-primary"><i class="bx bx-calendar"></i> Cuti</span>' :
-                                leave.leave_type === 'izin' ?
-                                '<span class="badge bg-label-info"><i class="bx bx-time-five"></i> Izin</span>' :
-                                '<span class="badge bg-label-warning"><i class="bx bx-first-aid"></i> Sakit</span>';
+                            const typeBadge = renderTypeBadge(leave.leave_type);
 
                             let content = `
                                 <div class="row mb-3">
@@ -413,19 +407,19 @@
                                         <table class="table table-sm table-borderless">
                                             <tr>
                                                 <td width="120"><strong>Nama</strong></td>
-                                                <td>: ${leave.employee.name}</td>
+                                                <td>: ${esc(leave.employee.name)}</td>
                                             </tr>
                                             <tr>
                                                 <td><strong>NIP</strong></td>
-                                                <td>: ${leave.employee.nip || '-'}</td>
+                                                <td>: ${esc(leave.employee.nip || '-')}</td>
                                             </tr>
                                             <tr>
                                                 <td><strong>Departemen</strong></td>
-                                                <td>: ${leave.employee.department?.name || '-'}</td>
+                                                <td>: ${esc(leave.employee.department?.name || '-')}</td>
                                             </tr>
                                             <tr>
                                                 <td><strong>Posisi</strong></td>
-                                                <td>: ${leave.employee.position?.name || '-'}</td>
+                                                <td>: ${esc(leave.employee.position?.name || '-')}</td>
                                             </tr>
                                         </table>
                                     </div>
@@ -458,7 +452,7 @@
                                 <hr>
                                 <div class="mb-3">
                                     <h6 class="mb-2">Alasan</h6>
-                                    <p class="text-muted">${leave.reason || '-'}</p>
+                                    <p class="text-muted">${esc(leave.reason || '-')}</p>
                                 </div>
                             `;
 
@@ -467,7 +461,7 @@
                                     <hr>
                                     <div class="alert alert-danger">
                                         <h6 class="alert-heading mb-2">Alasan Penolakan</h6>
-                                        <p class="mb-0">${leave.rejection_reason}</p>
+                                        <p class="mb-0">${esc(leave.rejection_reason)}</p>
                                     </div>
                                 `;
                             }
@@ -502,8 +496,8 @@
                                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Tutup</button>
                                     <button type="button" class="btn btn-danger reject-leave-modal"
                                         data-id="${leave.id}"
-                                        data-employee="${leave.employee.name}"
-                                        data-type="${leave.leave_type.charAt(0).toUpperCase() + leave.leave_type.slice(1)}"
+                                        data-employee="${esc(leave.employee.name)}"
+                                        data-type="${esc(LEAVE_TYPE_LABELS[leave.leave_type] || leave.leave_type)}"
                                         data-dates="${new Date(leave.start_date).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })} - ${new Date(leave.end_date).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })}">
                                         <i class="bx bx-x"></i> Tolak
                                     </button>
@@ -520,7 +514,7 @@
                         $('#detailLeaveContent').html(`
                             <div class="alert alert-danger">
                                 <i class="bx bx-error-circle"></i>
-                                ${xhr.responseJSON?.message || 'Gagal memuat detail cuti'}
+                                ${esc(xhr.responseJSON?.message || 'Gagal memuat detail cuti')}
                             </div>
                         `);
                     }
@@ -595,9 +589,9 @@
                     title: 'Tolak Pengajuan Cuti?',
                     html: `
                         <div style="text-align: left;">
-                            <p><strong>Karyawan:</strong> ${employee}</p>
-                            <p><strong>Jenis:</strong> ${type}</p>
-                            <p><strong>Tanggal:</strong> ${dates}</p>
+                            <p><strong>Karyawan:</strong> ${esc(employee)}</p>
+                            <p><strong>Jenis:</strong> ${esc(type)}</p>
+                            <p><strong>Tanggal:</strong> ${esc(dates)}</p>
                         </div>
                     `,
                     input: 'textarea',
@@ -739,9 +733,9 @@
                     title: 'Tolak Pengajuan Cuti?',
                     html: `
                         <div style="text-align: left;">
-                            <p><strong>Karyawan:</strong> ${employee}</p>
-                            <p><strong>Jenis:</strong> ${type}</p>
-                            <p><strong>Tanggal:</strong> ${dates}</p>
+                            <p><strong>Karyawan:</strong> ${esc(employee)}</p>
+                            <p><strong>Jenis:</strong> ${esc(type)}</p>
+                            <p><strong>Tanggal:</strong> ${esc(dates)}</p>
                         </div>
                     `,
                     input: 'textarea',

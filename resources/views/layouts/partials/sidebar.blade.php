@@ -245,6 +245,14 @@
                 </a>
             </li>
 
+            <!-- Data BPJS -->
+            <li class="menu-item {{ request()->routeIs('admin.karyawan.bpjs') ? 'active' : '' }}">
+                <a href="{{ route('admin.karyawan.bpjs') }}" class="menu-link">
+                    <i class="menu-icon tf-icons bx bx-health"></i>
+                    <div data-i18n="Data BPJS">Data BPJS</div>
+                </a>
+            </li>
+
             <!-- Kalender Ulang Tahun -->
             <li class="menu-item {{ request()->routeIs('admin.calendar.index') ? 'active' : '' }}">
                 <a href="{{ route('admin.calendar.index') }}" class="menu-link">
@@ -440,6 +448,14 @@
                 <a href="{{ route('admin.karyawan.probation') }}" class="menu-link">
                     <i class="menu-icon tf-icons bx bx-time-five"></i>
                     <div data-i18n="Masa Percobaan">Masa Percobaan</div>
+                </a>
+            </li>
+
+            <!-- Data BPJS (Read Only) -->
+            <li class="menu-item {{ request()->routeIs('admin.karyawan.bpjs') ? 'active' : '' }}">
+                <a href="{{ route('admin.karyawan.bpjs') }}" class="menu-link">
+                    <i class="menu-icon tf-icons bx bx-health"></i>
+                    <div data-i18n="Data BPJS">Data BPJS</div>
                 </a>
             </li>
 

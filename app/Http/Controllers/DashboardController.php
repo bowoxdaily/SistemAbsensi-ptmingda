@@ -138,7 +138,7 @@ class DashboardController extends Controller
             'terlambatHariIni' => $todayStats->get('terlambat', 0),
             'tidakHadirHariIni'=> $todayStats->get('alpha', 0),
             'alphaHariIni'     => $todayStats->get('alpha', 0),
-            'izinHariIni'      => ($todayStats->get('izin', 0) + $todayStats->get('sakit', 0) + $todayStats->get('cuti', 0)),
+            'izinHariIni'      => $todayStats->only(Leave::attendanceStatuses())->sum(),
             'absensiTerbaru'   => Attendance::with(['employee.department', 'employee.position'])
                 ->whereDate('attendance_date', $todayStr)
                 ->latest()
@@ -207,7 +207,9 @@ class DashboardController extends Controller
             }
         }
         $leaveEnd = $leaveStart?->copy()->addYear()->subDay();
-        $cutiHutang = $leaveStart && $joinDate && $leaveStart->equalTo($firstEntitlementDate)
+        // Sama seperti detail karyawan: hutang cuti dihitung walau hak cuti belum aktif.
+        $isDebtPeriod = !$leaveStart || $leaveStart->equalTo($firstEntitlementDate);
+        $cutiHutang = $joinDate && $firstEntitlementDate && $isDebtPeriod
             ? Attendance::where('employee_id', $employee->id)
                 ->where('status', 'cuti_tahunan')
                 ->whereBetween('attendance_date', [$joinDate->toDateString(), $firstEntitlementDate->copy()->subDay()->toDateString()])
@@ -247,6 +249,7 @@ class DashboardController extends Controller
                 ->take(10)
                 ->get(),
             'cutiTersedia' => $leaveStart ? $cutiTersedia : 0,
+            'cutiHutang' => $cutiHutang,
             'cutiTerpakai' => $cutiTerpakai + $cutiHutang,
             'cutiPending' => Leave::where('employee_id', $employee->id)
                 ->where('status', 'pending')

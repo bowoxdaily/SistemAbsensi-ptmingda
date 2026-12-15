@@ -341,7 +341,15 @@
                                         @elseif($attendance->status == 'cuti_hamil')
                                             <span class="badge bg-info">CUTI HAMIL</span>
                                         @elseif($attendance->status == 'cuti_tahunan')
-                                            <span class="badge bg-primary">CUTI TAHUNAN</span>
+                                            @php
+                                                $annualLeaveDebtBadge = $attendance->employee?->join_date
+                                                    && \Carbon\Carbon::parse($attendance->attendance_date)->lt(\Carbon\Carbon::parse($attendance->employee->join_date)->addYear());
+                                            @endphp
+                                            @if ($annualLeaveDebtBadge)
+                                                <span class="badge bg-warning text-dark">HUTANG CUTI</span>
+                                            @else
+                                                <span class="badge bg-primary">CUTI TAHUNAN</span>
+                                            @endif
                                         @elseif($attendance->status == 'cuti_khusus')
                                             <span class="badge bg-primary">CUTI KHUSUS</span>
                                         @elseif($attendance->status == 'cuti_bersama')
@@ -606,7 +614,15 @@
                                         @elseif($attendance->status == 'cuti_hamil')
                                             <span class="badge bg-info">CUTI HAMIL</span>
                                         @elseif($attendance->status == 'cuti_tahunan')
-                                            <span class="badge bg-primary">CUTI TAHUNAN</span>
+                                            @php
+                                                $annualLeaveDebtBadge = $attendance->employee?->join_date
+                                                    && \Carbon\Carbon::parse($attendance->attendance_date)->lt(\Carbon\Carbon::parse($attendance->employee->join_date)->addYear());
+                                            @endphp
+                                            @if ($annualLeaveDebtBadge)
+                                                <span class="badge bg-warning text-dark">HUTANG CUTI</span>
+                                            @else
+                                                <span class="badge bg-primary">CUTI TAHUNAN</span>
+                                            @endif
                                         @elseif($attendance->status == 'cuti_khusus')
                                             <span class="badge bg-primary">CUTI KHUSUS</span>
                                         @elseif($attendance->status == 'cuti_bersama')

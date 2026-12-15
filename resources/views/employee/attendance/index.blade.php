@@ -297,6 +297,12 @@
 
     @push('scripts')
         <script>
+            const employeeEntitlementDate = @json(auth()->user()->employee?->join_date
+                ? \Carbon\Carbon::parse(auth()->user()->employee->join_date)->addYear()->toDateString()
+                : null);
+            const APP_TIMEZONE = @json(config('app.timezone'));
+            const toAppDate = (value) => new Date(value).toLocaleDateString('en-CA', { timeZone: APP_TIMEZONE });
+
             // Show full photo in SweetAlert
             function showFullPhoto(src, title) {
                 Swal.fire({
@@ -480,10 +486,19 @@
                             }
                         };
 
+                        // Hutang cuti: cuti tahunan sebelum 1 tahun masa kerja.
+                        if (att.status === 'cuti_tahunan') {
+                            const isDebt = employeeEntitlementDate
+                                && toAppDate(att.attendance_date) < employeeEntitlementDate;
+                            statusConfig['cuti_tahunan'] = isDebt
+                                ? { label: 'HUTANG CUTI', class: 'bg-warning' }
+                                : { label: 'CUTI TAHUNAN', class: 'bg-info' };
+                        }
+
                         // Set status badge
                         const statusBadge = document.getElementById('statusBadge');
                         const config = statusConfig[att.status.toLowerCase()] || {
-                            label: att.status.toUpperCase(),
+                            label: String(att.status).replace(/_/g, ' ').toUpperCase(),
                             class: 'bg-secondary'
                         };
                         statusBadge.textContent = config.label;

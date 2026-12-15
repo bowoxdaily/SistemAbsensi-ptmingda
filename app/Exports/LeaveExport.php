@@ -26,7 +26,7 @@ class LeaveExport implements FromCollection, WithHeadings, WithMapping, ShouldAu
             ->orderBy('employee_code')
             ->get()
             ->map(fn (Karyawans $employee) => $this->buildRow($employee))
-            ->filter(fn (object $row) => $row->period !== '-')
+            ->filter(fn (object $row) => $row->period !== '-' || $row->debt_days > 0)
             ->values();
     }
 
@@ -38,6 +38,8 @@ class LeaveExport implements FromCollection, WithHeadings, WithMapping, ShouldAu
             'Jabatan',
             'Hak Cuti sesuai Jabatan',
             'Periode',
+            'Hutang Cuti Tahunan (Hari)',
+            'Tanggal Hutang Cuti Tahunan',
             'Total Cuti Terpakai (Hari)',
             'Tanggal Cuti Terpakai',
         ];
@@ -51,6 +53,8 @@ class LeaveExport implements FromCollection, WithHeadings, WithMapping, ShouldAu
             $row->position,
             $row->quota,
             $row->period,
+            $row->debt_days,
+            $row->debt_dates,
             $row->used_days,
             $row->used_dates,
         ];
@@ -62,6 +66,17 @@ class LeaveExport implements FromCollection, WithHeadings, WithMapping, ShouldAu
         $firstEntitlementDate = $joinDate->copy()->addYear();
         $periodStartYear = $this->year;
 
+        $debtDates = Attendance::query()
+            ->where('employee_id', $employee->id)
+            ->where('status', 'cuti_tahunan')
+            ->whereYear('attendance_date', $periodStartYear)
+            ->whereBetween('attendance_date', [$joinDate->toDateString(), $firstEntitlementDate->copy()->subDay()->toDateString()])
+            ->pluck('attendance_date')
+            ->map(fn ($date) => Carbon::parse($date))
+            ->sort()
+            ->map(fn (Carbon $date) => $date->format('d-m-Y'))
+            ->values();
+
         if ($firstEntitlementDate->year > $periodStartYear) {
             return (object) [
                 'employee_code' => $employee->employee_code,
@@ -69,6 +84,8 @@ class LeaveExport implements FromCollection, WithHeadings, WithMapping, ShouldAu
                 'position' => $employee->position?->name ?? '-',
                 'quota' => 0,
                 'period' => '-',
+                'debt_days' => $debtDates->count(),
+                'debt_dates' => $debtDates->isNotEmpty() ? $debtDates->implode(', ') : '-',
                 'used_days' => 0,
                 'used_dates' => '-',
             ];
@@ -82,16 +99,11 @@ class LeaveExport implements FromCollection, WithHeadings, WithMapping, ShouldAu
             ->where('employee_id', $employee->id)
             ->where('status', 'cuti_tahunan');
 
-        $debtDates = (clone $attendanceQuery)
-            ->whereBetween('attendance_date', [$joinDate->toDateString(), $firstEntitlementDate->copy()->subDay()->toDateString()])
-            ->pluck('attendance_date');
-
         $usedDates = (clone $attendanceQuery)
             ->whereBetween('attendance_date', [$leaveStart->toDateString(), $leaveEnd->toDateString()])
             ->pluck('attendance_date');
 
-        $leaveDates = $debtDates
-            ->merge($usedDates)
+        $leaveDates = $usedDates
             ->map(fn ($date) => Carbon::parse($date))
             ->sort()
             ->map(fn (Carbon $date) => $date->format('d-m-Y'))
@@ -103,6 +115,8 @@ class LeaveExport implements FromCollection, WithHeadings, WithMapping, ShouldAu
             'position' => $employee->position?->name ?? '-',
             'quota' => $quota,
             'period' => $leaveStart->format('d-m-Y') . ' s/d ' . $leaveEnd->format('d-m-Y'),
+            'debt_days' => $debtDates->count(),
+            'debt_dates' => $debtDates->isNotEmpty() ? $debtDates->implode(', ') : '-',
             'used_days' => $leaveDates->count(),
             'used_dates' => $leaveDates->isNotEmpty() ? $leaveDates->implode(', ') : '-',
         ];

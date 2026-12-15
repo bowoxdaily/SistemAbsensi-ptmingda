@@ -118,21 +118,7 @@
                                     <small class="text-muted">{{ $leave->created_at->format('H:i') }}</small>
                                 </td>
                                 <td>
-                                    @if ($leave->leave_type == 'cuti')
-                                        <span class="badge bg-label-primary">
-                                            <i class='bx bx-calendar'></i> Cuti
-                                        </span>
-                                    @elseif($leave->leave_type == 'cuti_umrah')
-                                        <span class="badge bg-label-success">Cuti Umrah</span>
-                                    @elseif($leave->leave_type == 'izin')
-                                        <span class="badge bg-label-info">
-                                            <i class='bx bx-time-five'></i> Izin
-                                        </span>
-                                    @else
-                                        <span class="badge bg-label-warning">
-                                            <i class='bx bx-first-aid'></i> Sakit
-                                        </span>
-                                    @endif
+                                    <span class="badge {{ $leave->type_badge_class }}">{{ $leave->type_label }}</span>
                                 </td>
                                 <td>
                                     <strong>{{ \Carbon\Carbon::parse($leave->start_date)->format('d M Y') }}</strong><br>
@@ -193,15 +179,8 @@
                                                 <div class="col-md-6">
                                                     <label class="text-muted small">Jenis</label>
                                                     <div>
-                                                        @if ($leave->leave_type == 'cuti')
-                                                            <span class="badge bg-label-primary">Cuti</span>
-                                                        @elseif($leave->leave_type == 'cuti_umrah')
-                                                            <span class="badge bg-label-success">Cuti Umrah</span>
-                                                        @elseif($leave->leave_type == 'izin')
-                                                            <span class="badge bg-label-info">Izin</span>
-                                                        @else
-                                                            <span class="badge bg-label-warning">Sakit</span>
-                                                        @endif
+                                                        <span
+                                                            class="badge {{ $leave->type_badge_class }}">{{ $leave->type_label }}</span>
                                                     </div>
                                                 </div>
                                                 <div class="col-md-6">
@@ -330,15 +309,7 @@
                     <div class="card-body border-bottom">
                         <div class="d-flex justify-content-between align-items-start mb-2">
                             <div>
-                                @if ($leave->leave_type == 'cuti')
-                                    <span class="badge bg-label-primary"><i class='bx bx-calendar'></i> Cuti</span>
-                                @elseif($leave->leave_type == 'cuti_umrah')
-                                    <span class="badge bg-label-success">Cuti Umrah</span>
-                                @elseif($leave->leave_type == 'izin')
-                                    <span class="badge bg-label-info"><i class='bx bx-time-five'></i> Izin</span>
-                                @else
-                                    <span class="badge bg-label-warning"><i class='bx bx-first-aid'></i> Sakit</span>
-                                @endif
+                                <span class="badge {{ $leave->type_badge_class }}">{{ $leave->type_label }}</span>
                                 <strong class="ms-2">{{ $leave->total_days }} hari</strong>
                             </div>
                             @if ($leave->status == 'pending')
@@ -405,20 +376,11 @@
                                 <select name="leave_type" class="form-select @error('leave_type') is-invalid @enderror"
                                     required>
                                     <option value="">Pilih Jenis</option>
-                                    <option value="cuti_menikah">Cuti Menikah</option>
-                                    <option value="cuti_duka">Cuti Duka</option>
-                                    <option value="cuti_hamil">Cuti Hamil</option>
-                                    <option value="cuti_istri_melahirkan">Cuti Istri Melahirkan</option>
-                                    <option value="cuti_tahunan">Cuti Tahunan</option>
-                                    <option value="cuti_keguguran">Cuti Keguguran</option>
-                                    <option value="cuti_baptis_anak">Cuti Baptis Anak</option>
-                                    <option value="cuti_khitanan_anak">Cuti Khitanan Anak</option>
-                                    <option value="cuti_menikahkan_anak">Cuti Menikahkan Anak</option>
-                                    <option value="cuti_nasional">Cuti Nasional</option>
-                                    <option value="izin" {{ old('leave_type') == 'izin' ? 'selected' : '' }}>Izin
-                                    </option>
-                                    <option value="sakit" {{ old('leave_type') == 'sakit' ? 'selected' : '' }}>Sakit
-                                    </option>
+                                    @foreach (\App\Models\Leave::labels() as $typeKey => $typeLabel)
+                                        <option value="{{ $typeKey }}"
+                                            {{ old('leave_type') == $typeKey ? 'selected' : '' }}>{{ $typeLabel }}
+                                        </option>
+                                    @endforeach
                                 </select>
                                 @error('leave_type')
                                     <div class="invalid-feedback">{{ $message }}</div>
