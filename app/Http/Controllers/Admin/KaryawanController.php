@@ -20,8 +20,12 @@ use Intervention\Image\ImageManager;
 use Intervention\Image\Drivers\Gd\Driver;
 use App\Exports\KaryawanExport;
 use App\Exports\KaryawanTemplateExport;
+use App\Exports\BajuExport;
+use App\Exports\McuExport;
 use App\Imports\KaryawanImport;
 use App\Imports\KaryawanDataKosongImport;
+use App\Imports\BajuImport;
+use App\Imports\McuImport;
 use App\Exports\KaryawanDataKosongExport;
 use App\Models\Attendance;
 use Maatwebsite\Excel\Facades\Excel;
@@ -64,6 +68,7 @@ class KaryawanController extends Controller
         $status = $request->get('status');
         $workScheduleId = $request->get('work_schedule_id');
         $profilePhoto = $request->get('profile_photo');
+        $baju = $request->get('baju');
 
         $karyawans = Karyawans::with(['department', 'subDepartment', 'position', 'workSchedule'])
             ->when($search, function ($query, $search) {
@@ -92,6 +97,12 @@ class KaryawanController extends Controller
                 return $query->where(function ($photoQuery) {
                     $photoQuery->whereNull('profile_photo')->orWhere('profile_photo', '');
                 });
+            })
+            ->when($baju === 'ya', function ($query) {
+                return $query->where('baju_dapat', true);
+            })
+            ->when($baju === 'tidak', function ($query) {
+                return $query->where('baju_dapat', false);
             })
             ->orderBy('employee_code', 'asc')
             ->paginate($perPage);
@@ -195,7 +206,10 @@ class KaryawanController extends Controller
             // Create employee
             $data = $request->all();
             $data['user_id'] = $user->id;
-            
+
+            // Data baju hanya diubah dari halaman Data Baju, MCU dari halaman Data MCU.
+            unset($data['baju_dapat'], $data['baju_ukuran'], $data['baju_qty'], $data['mcu']);
+
             // Normalize geographic fields to UPPERCASE
             $data = $this->normalizeGeographicData($data);
 
@@ -422,7 +436,14 @@ class KaryawanController extends Controller
         try {
             // Normalize geographic fields to UPPERCASE before update
             $data = $this->normalizeGeographicData($request->all());
-            unset($data['profile_photo']);
+            unset($data['profile_photo'], $data['baju_dapat'], $data['baju_ukuran'], $data['baju_qty'], $data['mcu']);
+
+            // Jabatan turun ke non-eligible: hapus data baju lama.
+            if (!$this->isBajuEligiblePosition(Position::find($request->position_id))) {
+                $data['baju_dapat'] = false;
+                $data['baju_ukuran'] = null;
+                $data['baju_qty'] = null;
+            }
 
             if ($request->hasFile('profile_photo')) {
                 $file = $request->file('profile_photo');
@@ -711,6 +732,7 @@ class KaryawanController extends Controller
         $positionId = $request->get('position_id');
         $status = $request->get('status');
         $workScheduleId = $request->get('work_schedule_id');
+        $baju = $request->get('baju');
 
         $filters = [
             'search' => $search,
@@ -719,10 +741,11 @@ class KaryawanController extends Controller
             'position_id' => $positionId,
             'status' => $status,
             'work_schedule_id' => $workScheduleId,
+            'baju' => $baju,
         ];
 
         $filename = 'Data_Karyawan';
-        if ($search || $departmentId || $subDepartmentId || $positionId || $status || $workScheduleId) {
+        if ($search || $departmentId || $subDepartmentId || $positionId || $status || $workScheduleId || $baju) {
             $filename .= '_Filtered';
         }
         $filename .= '_' . date('Y-m-d_His') . '.xlsx';
@@ -1082,6 +1105,434 @@ class KaryawanController extends Controller
     }
 
     /**
+     * Halaman rekap Data Baju.
+     */
+    public function bajuPage()
+    {
+        return view('admin.karyawan.baju');
+    }
+
+    /**
+     * API: rekap Data Baju karyawan aktif dengan posisi eligible.
+     */
+    public function bajuList(Request $request)
+    {
+        $perPage = $request->get('per_page', 25);
+        $baju = $request->get('baju');
+
+        $base = $this->bajuBaseQuery($request);
+
+        $summary = [
+            'total' => (clone $base)->count(),
+            'sudah_dapat' => (clone $base)->where('baju_dapat', true)->count(),
+            'belum_dapat' => (clone $base)->where('baju_dapat', false)->count(),
+        ];
+
+        $sizeTotals = (clone $base)
+            ->where('baju_dapat', true)
+            ->select('baju_ukuran', DB::raw('COUNT(*) as total_orang'), DB::raw('SUM(baju_qty) as total_qty'))
+            ->groupBy('baju_ukuran')
+            ->get()
+            ->keyBy('baju_ukuran');
+
+        $sizes = [];
+        foreach (['S', 'M', 'L', 'XL', 'XXL', 'XXXL'] as $size) {
+            $row = $sizeTotals->get($size);
+            $sizes[$size] = [
+                'orang' => (int) ($row->total_orang ?? 0),
+                'qty' => (int) ($row->total_qty ?? 0),
+            ];
+        }
+
+        $query = $base->with(['department', 'subDepartment', 'position'])
+            ->when($baju === 'ya', fn ($q) => $q->where('baju_dapat', true))
+            ->when($baju === 'tidak', fn ($q) => $q->where('baju_dapat', false))
+            ->orderBy('employee_code');
+
+        if ($perPage === 'all') {
+            $rows = $query->get();
+            $meta = [
+                'current_page' => 1,
+                'last_page' => 1,
+                'per_page' => 'all',
+                'from' => $rows->isEmpty() ? 0 : 1,
+                'to' => $rows->count(),
+                'total' => $rows->count(),
+            ];
+        } else {
+            $paginated = $query->paginate((int) $perPage);
+            $rows = collect($paginated->items());
+            $meta = [
+                'current_page' => $paginated->currentPage(),
+                'last_page' => $paginated->lastPage(),
+                'per_page' => $paginated->perPage(),
+                'from' => $paginated->firstItem() ?? 0,
+                'to' => $paginated->lastItem() ?? 0,
+                'total' => $paginated->total(),
+            ];
+        }
+
+        return response()->json([
+            'success' => true,
+            'data' => $rows->map(fn (Karyawans $e) => $this->bajuRow($e)),
+            'meta' => $meta,
+            'summary' => $summary + ['sizes' => $sizes],
+        ]);
+    }
+
+    /**
+     * API: update data baju (flag, ukuran, qty) dari halaman Data Baju.
+     */
+    public function bajuUpdate(Request $request, $id)
+    {
+        $karyawan = Karyawans::with('position')->find($id);
+
+        if (!$karyawan) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Karyawan tidak ditemukan'
+            ], 404);
+        }
+
+        if (!$this->isBajuEligiblePosition($karyawan->position)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Data baju hanya untuk jabatan pengawas ke atas'
+            ], 422);
+        }
+
+        $validator = Validator::make($request->all(), [
+            'baju_dapat' => 'required|boolean',
+            'baju_ukuran' => 'required_if:baju_dapat,1|nullable|in:S,M,L,XL,XXL,XXXL',
+            'baju_qty' => 'required_if:baju_dapat,1|nullable|integer|min:1|max:999',
+        ], [
+            'baju_dapat.required' => 'Status dapat baju wajib dipilih',
+            'baju_ukuran.required_if' => 'Ukuran baju wajib diisi jika memilih Dapat Baju',
+            'baju_ukuran.in' => 'Ukuran baju tidak valid',
+            'baju_qty.required_if' => 'Qty baju wajib diisi jika memilih Dapat Baju',
+            'baju_qty.min' => 'Qty baju minimal 1',
+            'baju_qty.max' => 'Qty baju maksimal 999',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Validasi gagal',
+                'errors' => $validator->errors()
+            ], 422);
+        }
+
+        $data = $this->normalizeBajuData(
+            $request->only(['baju_dapat', 'baju_ukuran', 'baju_qty']),
+            $karyawan->position
+        );
+
+        $karyawan->update($data);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Data baju berhasil diperbarui',
+            'data' => $this->bajuRow($karyawan->fresh(['department', 'subDepartment', 'position'])),
+        ]);
+    }
+
+    /**
+     * Export data baju sesuai filter halaman Data Baju.
+     */
+    public function bajuExport(Request $request)
+    {
+        $baju = $request->get('baju');
+        $rows = $this->bajuBaseQuery($request)
+            ->with(['department', 'subDepartment', 'position'])
+            ->when($baju === 'ya', fn ($q) => $q->where('baju_dapat', true))
+            ->when($baju === 'tidak', fn ($q) => $q->where('baju_dapat', false))
+            ->orderBy('employee_code')
+            ->get();
+
+        return Excel::download(
+            new BajuExport($rows),
+            'Data_Baju_' . date('Y-m-d_His') . '.xlsx'
+        );
+    }
+
+    /**
+     * Import data baju dari file Excel hasil export.
+     */
+    public function bajuImport(Request $request)
+    {
+        $validated = $request->validate([
+            'file' => 'required|mimes:xlsx,xls|max:2048',
+        ], [
+            'file.required' => 'File Excel harus dipilih',
+            'file.mimes' => 'File harus berformat Excel (.xlsx atau .xls)',
+            'file.max' => 'Ukuran file maksimal 2MB',
+        ]);
+
+        try {
+            $import = new BajuImport();
+            Excel::import($import, $validated['file']);
+        } catch (\Throwable $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Gagal membaca file: ' . $e->getMessage(),
+            ], 422);
+        }
+
+        if ($import->errors !== []) {
+            return response()->json([
+                'success' => false,
+                'message' => "Import selesai: {$import->updated} berhasil, " . count($import->errors) . ' gagal.',
+                'updated' => $import->updated,
+                'errors' => $import->errors,
+            ], 422);
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => "Data baju berhasil diimport ({$import->updated} karyawan).",
+        ]);
+    }
+
+    /**
+     * Karyawan aktif dengan jabatan pengawas ke atas.
+     */
+    private function bajuEligibleQuery()
+    {
+        return Karyawans::query()
+            ->where('status', 'active')
+            ->whereHas('position', function ($q) {
+                $q->where('name', 'like', '%PENGAWAS%')
+                    ->orWhere('name', 'like', '%SUPERVISOR%')
+                    ->orWhere('name', 'like', '%KABAG%')
+                    ->orWhere('name', 'like', '%KEPALA BAGIAN%')
+                    ->orWhere('name', 'like', '%ASSISTEN MANAGER%')
+                    ->orWhere('name', 'like', '%ASISTEN MANAGER%')
+                    ->orWhere('name', 'like', '%ASSISTANT MANAGER%')
+                    ->orWhere('name', 'like', '%MANAGER%');
+            });
+    }
+
+    /**
+     * Query dasar Data Baju: karyawan aktif, jabatan eligible, dengan filter.
+     */
+    private function bajuBaseQuery(Request $request)
+    {
+        $search = trim((string) $request->get('search', ''));
+        $departmentId = $request->get('department_id');
+
+        return $this->bajuEligibleQuery()
+            ->when($search, function ($query) use ($search) {
+                $query->where(function ($q) use ($search) {
+                    $q->where('name', 'like', "%{$search}%")
+                        ->orWhere('employee_code', 'like', "%{$search}%")
+                        ->orWhere('nik', 'like', "%{$search}%");
+                });
+            })
+            ->when($departmentId, fn ($query) => $query->where('department_id', $departmentId));
+    }
+
+    /**
+     * Baris data baju untuk response API.
+     */
+    private function bajuRow(Karyawans $e): array
+    {
+        return [
+            'id' => $e->id,
+            'employee_code' => $e->employee_code,
+            'name' => $e->name,
+            'department' => $e->department->name ?? null,
+            'sub_department' => $e->subDepartment->name ?? null,
+            'position' => $e->position->name ?? null,
+            'baju_dapat' => (bool) $e->baju_dapat,
+            'baju_ukuran' => $e->baju_ukuran,
+            'baju_qty' => $e->baju_qty,
+        ];
+    }
+
+    /**
+     * Halaman Data MCU.
+     */
+    public function mcuPage()
+    {
+        return view('admin.karyawan.mcu');
+    }
+
+    /**
+     * API: daftar karyawan aktif beserta riwayat MCU.
+     */
+    public function mcuList(Request $request)
+    {
+        $perPage = $request->get('per_page', 25);
+
+        $query = $this->mcuBaseQuery($request)
+            ->with(['department', 'subDepartment', 'position'])
+            ->orderBy('employee_code');
+
+        if ($perPage === 'all') {
+            $rows = $query->get();
+            $meta = [
+                'current_page' => 1,
+                'last_page' => 1,
+                'per_page' => 'all',
+                'from' => $rows->isEmpty() ? 0 : 1,
+                'to' => $rows->count(),
+                'total' => $rows->count(),
+            ];
+        } else {
+            $paginated = $query->paginate((int) $perPage);
+            $rows = collect($paginated->items());
+            $meta = [
+                'current_page' => $paginated->currentPage(),
+                'last_page' => $paginated->lastPage(),
+                'per_page' => $paginated->perPage(),
+                'from' => $paginated->firstItem() ?? 0,
+                'to' => $paginated->lastItem() ?? 0,
+                'total' => $paginated->total(),
+            ];
+        }
+
+        return response()->json([
+            'success' => true,
+            'data' => $rows->map(fn (Karyawans $e) => $this->mcuRow($e)),
+            'meta' => $meta,
+        ]);
+    }
+
+    /**
+     * API: update riwayat MCU (maks 5 baris) dari halaman Data MCU.
+     */
+    public function mcuUpdate(Request $request, $id)
+    {
+        $karyawan = Karyawans::find($id);
+
+        if (!$karyawan) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Karyawan tidak ditemukan'
+            ], 404);
+        }
+
+        $validator = Validator::make($request->all(), [
+            'mcu' => 'nullable|array|max:5',
+            'mcu.*.tanggal' => 'nullable|date',
+            'mcu.*.status' => 'nullable|in:fit,fit_with_note,unfit',
+            'mcu.*.klinik' => 'nullable|string|max:100',
+        ], [
+            'mcu.max' => 'Riwayat MCU maksimal 5 baris',
+            'mcu.*.tanggal.date' => 'Tanggal MCU tidak valid',
+            'mcu.*.status.in' => 'Status MCU tidak valid',
+            'mcu.*.klinik.max' => 'Nama klinik maksimal 100 karakter',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Validasi gagal',
+                'errors' => $validator->errors()
+            ], 422);
+        }
+
+        $karyawan->update(['mcu' => $this->normalizeMcuRows($request->input('mcu', []))]);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Data MCU berhasil diperbarui',
+            'data' => $this->mcuRow($karyawan->fresh(['department', 'subDepartment', 'position'])),
+        ]);
+    }
+
+    /**
+     * Baris data MCU untuk response API.
+     */
+    private function mcuRow(Karyawans $e): array
+    {
+        return [
+            'id' => $e->id,
+            'employee_code' => $e->employee_code,
+            'name' => $e->name,
+            'department' => $e->department->name ?? null,
+            'sub_department' => $e->subDepartment->name ?? null,
+            'position' => $e->position->name ?? null,
+            'mcu' => $e->mcu ?? [],
+        ];
+    }
+
+    /**
+     * Query dasar Data MCU: karyawan aktif dengan filter.
+     */
+    private function mcuBaseQuery(Request $request)
+    {
+        $search = trim((string) $request->get('search', ''));
+        $departmentId = $request->get('department_id');
+
+        return Karyawans::query()
+            ->where('status', 'active')
+            ->when($search, function ($query) use ($search) {
+                $query->where(function ($q) use ($search) {
+                    $q->where('name', 'like', "%{$search}%")
+                        ->orWhere('employee_code', 'like', "%{$search}%")
+                        ->orWhere('nik', 'like', "%{$search}%");
+                });
+            })
+            ->when($departmentId, fn ($query) => $query->where('department_id', $departmentId));
+    }
+
+    /**
+     * Export data MCU sesuai filter halaman Data MCU.
+     */
+    public function mcuExport(Request $request)
+    {
+        $rows = $this->mcuBaseQuery($request)
+            ->with(['department', 'subDepartment', 'position'])
+            ->orderBy('employee_code')
+            ->get();
+
+        return Excel::download(
+            new McuExport($rows),
+            'Data_MCU_' . date('Y-m-d_His') . '.xlsx'
+        );
+    }
+
+    /**
+     * Import data MCU dari file Excel hasil export.
+     * Baris kosong di Excel diabaikan (data lama tetap).
+     */
+    public function mcuImport(Request $request)
+    {
+        $validated = $request->validate([
+            'file' => 'required|mimes:xlsx,xls|max:2048',
+        ], [
+            'file.required' => 'File Excel harus dipilih',
+            'file.mimes' => 'File harus berformat Excel (.xlsx atau .xls)',
+            'file.max' => 'Ukuran file maksimal 2MB',
+        ]);
+
+        try {
+            $import = new McuImport();
+            Excel::import($import, $validated['file']);
+        } catch (\Throwable $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Gagal membaca file: ' . $e->getMessage(),
+            ], 422);
+        }
+
+        if ($import->errors !== []) {
+            return response()->json([
+                'success' => false,
+                'message' => "Import selesai: {$import->updated} berhasil, " . count($import->errors) . ' gagal.',
+                'updated' => $import->updated,
+                'errors' => $import->errors,
+            ], 422);
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => "Data MCU berhasil diimport ({$import->updated} karyawan).",
+        ]);
+    }
+
+    /**
      * Cek apakah akses halaman masa percobaan masih terkunci.
      * PIN unlock berlaku 60 menit per session.
      */
@@ -1396,6 +1847,20 @@ class KaryawanController extends Controller
     }
 
     /**
+     * Buang baris MCU yang kosong, urutan tetap MCU 1..5.
+     */
+    private function normalizeMcuRows(array $rows): array
+    {
+        $clean = array_map(fn ($row) => array_filter([
+            'tanggal' => $row['tanggal'] ?? null,
+            'status' => $row['status'] ?? null,
+            'klinik' => $row['klinik'] ?? null,
+        ], fn ($value) => $value !== null && $value !== ''), $rows);
+
+        return array_values(array_filter($clean));
+    }
+
+    /**
      * Normalize geographic fields to UPPERCASE and standard prefixes
      * Called before saving employee data to ensure consistency
      */
@@ -1502,6 +1967,33 @@ class KaryawanController extends Controller
         }
 
         return null;
+    }
+
+    /**
+     * Data baju hanya untuk jabatan pengawas ke atas:
+     * Pengawas, Supervisor, Kabag, Assisten Manager, Manager.
+     */
+    private function isBajuEligiblePosition(?Position $position): bool
+    {
+        return (bool) $position?->isBajuEligible();
+    }
+
+    /**
+     * Paksa data baju konsisten dengan aturan eligibility posisi.
+     */
+    private function normalizeBajuData(array $data, ?Position $position): array
+    {
+        $dapat = $this->isBajuEligiblePosition($position)
+            && filter_var($data['baju_dapat'] ?? false, FILTER_VALIDATE_BOOLEAN);
+
+        $data['baju_dapat'] = $dapat;
+
+        if (!$dapat) {
+            $data['baju_ukuran'] = null;
+            $data['baju_qty'] = null;
+        }
+
+        return $data;
     }
 }
 

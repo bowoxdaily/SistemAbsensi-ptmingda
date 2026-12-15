@@ -56,6 +56,10 @@ class Karyawans extends Model
         'bpjs_kesehatan',
         'bpjs_ketenagakerjaan',
         'bpjs_faskes',
+        'baju_dapat',
+        'baju_ukuran',
+        'baju_qty',
+        'mcu',
         'bpjs_kesehatan_registered_at',
         'bpjs_ketenagakerjaan_registered_at',
         'bpjs_updated_at',
@@ -94,6 +98,9 @@ class Karyawans extends Model
         'allowance_position' => 'decimal:2',
         'bonus' => 'decimal:2',
         'union_deduction' => 'decimal:2',
+        'baju_dapat' => 'boolean',
+        'baju_qty' => 'integer',
+        'mcu' => 'array',
         'tanggungan_anak' => 'integer'
     ];
 

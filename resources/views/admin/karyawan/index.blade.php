@@ -312,6 +312,14 @@
                         </select>
                     </div>
                     <div class="col-md-2">
+                        <label for="filterBaju" class="form-label small mb-1">Status Baju</label>
+                        <select class="form-select form-select-sm" id="filterBaju">
+                            <option value="">Semua Status Baju</option>
+                            <option value="ya">Dapat Baju</option>
+                            <option value="tidak">Tidak Dapat</option>
+                        </select>
+                    </div>
+                    <div class="col-md-2">
                         <label for="filterProfilePhoto" class="form-label small mb-1">Foto Profil</label>
                         <select class="form-select form-select-sm" id="filterProfilePhoto">
                             <option value="">Semua Foto</option>
@@ -960,8 +968,7 @@
                                 </div>
 
                                 <div class="alert alert-info p-2 mt-2">
-                                    <small><i class='bx bx-info-circle'></i> Data ini opsional untuk administrasi
-                                        perusahaan.</small>
+                                    <small><i class='bx bx-info-circle'></i> Data BPJS diubah melalui menu Data BPJS, data baju melalui menu Data Baju, data MCU melalui menu Data MCU.</small>
                                 </div>
                             </div>
                         </div>
@@ -1232,7 +1239,22 @@
                                     <th>BPJS Ketenagakerjaan</th>
                                     <td id="detailBpjsKetenagakerjaan">-</td>
                                 </tr>
+                                <tr>
+                                    <th>Status Baju</th>
+                                    <td id="detailStatusBaju">-</td>
+                                </tr>
+                                <tr>
+                                    <th>Ukuran Baju</th>
+                                    <td id="detailBajuUkuran">-</td>
+                                </tr>
+                                <tr>
+                                    <th>Qty Baju</th>
+                                    <td id="detailBajuQty">-</td>
+                                </tr>
                             </table>
+
+                            <h6 class="text-primary mb-3 mt-4">Riwayat MCU</h6>
+                            <div id="detailMcuRows" class="text-muted">-</div>
 
                             <h6 class="text-primary mb-3 mt-4">Cuti Tahunan</h6>
                             <table class="table table-sm table-borderless">
@@ -1495,6 +1517,7 @@
             position_id: '',
             status: '',
             work_schedule_id: '',
+            baju: '',
             profile_photo: '',
             search: ''
         };
@@ -1821,6 +1844,7 @@
             currentFilters.position_id = $('#filterPosition').val();
             currentFilters.status = $('#filterStatus').val();
             currentFilters.work_schedule_id = $('#filterWorkSchedule').val();
+            currentFilters.baju = $('#filterBaju').val();
             currentFilters.search = $('#searchInput').val();
             updateFilterBadges();
             loadKaryawans(1);
@@ -1833,6 +1857,7 @@
                 position_id: '',
                 status: '',
                 work_schedule_id: '',
+                baju: '',
                 profile_photo: '',
                 search: ''
             };
@@ -1842,6 +1867,7 @@
             $('#filterPosition').val('');
             $('#filterStatus').val('');
             $('#filterWorkSchedule').val('');
+            $('#filterBaju').val('');
             $('#filterProfilePhoto').val('');
             $('#searchInput').val('');
             updateFilterBadges();
@@ -1911,6 +1937,12 @@
                 hasFilter = true;
             }
 
+            if (currentFilters.baju) {
+                const bajuLabel = currentFilters.baju === 'ya' ? 'Dapat Baju' : 'Tidak Dapat';
+                container.append(`<span class="badge bg-label-info">Baju: ${bajuLabel}</span>`);
+                hasFilter = true;
+            }
+
             if (currentFilters.profile_photo === 'missing') {
                 container.append('<span class="badge bg-label-danger">Foto: Belum Upload</span>');
                 hasFilter = true;
@@ -1943,6 +1975,9 @@
             }
             if (currentFilters.work_schedule_id) {
                 url += '&work_schedule_id=' + currentFilters.work_schedule_id;
+            }
+            if (currentFilters.baju) {
+                url += '&baju=' + encodeURIComponent(currentFilters.baju);
             }
             if (currentFilters.profile_photo) {
                 url += '&profile_photo=' + encodeURIComponent(currentFilters.profile_photo);
@@ -1985,6 +2020,9 @@
             }
             if (currentFilters.work_schedule_id) {
                 url += '&work_schedule_id=' + currentFilters.work_schedule_id;
+            }
+            if (currentFilters.baju) {
+                url += '&baju=' + currentFilters.baju;
             }
 
             window.location.href = url;
@@ -2081,7 +2119,7 @@
                                             <h6 class="mb-0 fw-bold text-truncate">${k.name}</h6>
                                         </div>
                                         <p class="text-muted small mb-1 text-truncate">${k.sub_department ? k.sub_department.name : '-'}</p>
-                                        <p class="text-muted small mb-2 text-truncate">${k.position ? k.position.name : '-'}</p>
+                                        <p class="text-muted small mb-1 text-truncate">${k.position ? k.position.name : '-'}</p>
                                         <div class="d-flex flex-wrap gap-2">
                                             <span class="badge bg-label-primary"><i class='bx bx-calendar-plus me-1'></i>${k.join_date ? formatDate(k.join_date) : '-'}</span>
                                             ${getExitDate(k) !== '-' ? `<span class="badge bg-label-danger"><i class='bx bx-calendar-x me-1'></i>${getExitDate(k)}</span>` : ''}
@@ -2785,6 +2823,35 @@
                     $('#detailTaxNpwp').text(k.tax_npwp || '-');
                     $('#detailBpjsKesehatan').text(k.bpjs_kesehatan || '-');
                     $('#detailBpjsKetenagakerjaan').text(k.bpjs_ketenagakerjaan || '-');
+                    const dapatBaju = k.baju_dapat === true || k.baju_dapat === 1;
+                    const detailBaju = `${k.baju_ukuran || '-'} × ${k.baju_qty ?? '-'}`;
+                    $('#detailStatusBaju').html(dapatBaju
+                        ? `<span class="badge bg-label-success">Ya — ${detailBaju}</span>`
+                        : '<span class="badge bg-label-secondary">Tidak</span>');
+                    $('#detailBajuUkuran').text(dapatBaju ? (k.baju_ukuran || '-') : '-');
+                    $('#detailBajuQty').text(dapatBaju ? (k.baju_qty ?? '-') : '-');
+
+                    const mcuStatusLabels = {
+                        fit: ['Fit', 'success'],
+                        fit_with_note: ['Fit dengan Catatan', 'warning'],
+                        unfit: ['Tidak Fit', 'danger']
+                    };
+                    const escapeText = (value) => $('<div>').text(value ?? '').html();
+                    const mcuDetail = Array.isArray(k.mcu) ? k.mcu : [];
+                    $('#detailMcuRows').html(mcuDetail.length
+                        ? `<table class="table table-sm table-borderless mb-0">
+                            <thead><tr><th width="15%">MCU</th><th>Tanggal</th><th>Status</th><th>Nama Klinik</th></tr></thead>
+                            <tbody>${mcuDetail.map((row, index) => {
+                                const statusLabel = mcuStatusLabels[row.status] || [row.status || '', 'secondary'];
+                                return `<tr>
+                                    <td>MCU ${index + 1}</td>
+                                    <td>${row.tanggal ? formatDateToDisplay(row.tanggal) : '-'}</td>
+                                    <td>${row.status ? `<span class="badge bg-label-${statusLabel[1]}">${statusLabel[0]}</span>` : '-'}</td>
+                                    <td>${escapeText(row.klinik) || '-'}</td>
+                                </tr>`;
+                            }).join('')}</tbody>
+                        </table>`
+                        : '-');
 
                     const annualLeave = k.annual_leave || {};
                     $('#detailAnnualLeaveEntitlement').text(annualLeave.period_start ? `${annualLeave.entitlement} hari` : 'Belum tersedia');

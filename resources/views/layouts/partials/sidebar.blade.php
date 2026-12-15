@@ -253,6 +253,22 @@
                 </a>
             </li>
 
+            <!-- Data Baju -->
+            <li class="menu-item {{ request()->routeIs('admin.karyawan.baju') ? 'active' : '' }}">
+                <a href="{{ route('admin.karyawan.baju') }}" class="menu-link">
+                    <i class="menu-icon tf-icons bx bx-closet"></i>
+                    <div data-i18n="Data Baju">Data Baju</div>
+                </a>
+            </li>
+
+            <!-- Data MCU -->
+            <li class="menu-item {{ request()->routeIs('admin.karyawan.mcu') ? 'active' : '' }}">
+                <a href="{{ route('admin.karyawan.mcu') }}" class="menu-link">
+                    <i class="menu-icon tf-icons bx bx-health"></i>
+                    <div data-i18n="Data MCU">Data MCU</div>
+                </a>
+            </li>
+
             <!-- Kalender Ulang Tahun -->
             <li class="menu-item {{ request()->routeIs('admin.calendar.index') ? 'active' : '' }}">
                 <a href="{{ route('admin.calendar.index') }}" class="menu-link">
@@ -456,6 +472,22 @@
                 <a href="{{ route('admin.karyawan.bpjs') }}" class="menu-link">
                     <i class="menu-icon tf-icons bx bx-health"></i>
                     <div data-i18n="Data BPJS">Data BPJS</div>
+                </a>
+            </li>
+
+            <!-- Data Baju (Read Only) -->
+            <li class="menu-item {{ request()->routeIs('admin.karyawan.baju') ? 'active' : '' }}">
+                <a href="{{ route('admin.karyawan.baju') }}" class="menu-link">
+                    <i class="menu-icon tf-icons bx bx-closet"></i>
+                    <div data-i18n="Data Baju">Data Baju</div>
+                </a>
+            </li>
+
+            <!-- Data MCU (Read Only) -->
+            <li class="menu-item {{ request()->routeIs('admin.karyawan.mcu') ? 'active' : '' }}">
+                <a href="{{ route('admin.karyawan.mcu') }}" class="menu-link">
+                    <i class="menu-icon tf-icons bx bx-health"></i>
+                    <div data-i18n="Data MCU">Data MCU</div>
                 </a>
             </li>
 

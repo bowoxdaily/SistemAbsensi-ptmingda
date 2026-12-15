@@ -135,6 +135,8 @@ Route::middleware(['web', 'auth'])->prefix('karyawan')->group(function () {
     Route::get('/status-report', [KaryawanController::class, 'statusReport']);
     Route::get('/probation', [KaryawanController::class, 'probationList']);
     Route::get('/bpjs', [KaryawanController::class, 'bpjsList']);
+    Route::get('/baju', [KaryawanController::class, 'bajuList']);
+    Route::get('/mcu', [KaryawanController::class, 'mcuList']);
     Route::get('/', [KaryawanController::class, 'index']);
     Route::get('/{id}', [KaryawanController::class, 'show']);
     Route::get('/{id}/profile-photo/download', [KaryawanController::class, 'downloadProfilePhoto']);
@@ -145,6 +147,8 @@ Route::middleware(['web', 'auth', 'admin'])->prefix('karyawan')->group(function 
     Route::post('/', [KaryawanController::class, 'store']);
     Route::put('/{id}', [KaryawanController::class, 'update']);
     Route::put('/{id}/bpjs', [KaryawanController::class, 'bpjsUpdate']);
+    Route::put('/{id}/baju', [KaryawanController::class, 'bajuUpdate']);
+    Route::put('/{id}/mcu', [KaryawanController::class, 'mcuUpdate']);
     Route::post('/{id}/profile-photo', [KaryawanController::class, 'updateProfilePhoto']);
     Route::delete('/{id}', [KaryawanController::class, 'destroy']);
     Route::post('/parse-address', [KaryawanController::class, 'parseAddress']);

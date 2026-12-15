@@ -55,6 +55,9 @@ class Employee extends Model
         'tax_npwp',
         'bpjs_kesehatan',
         'bpjs_ketenagakerjaan',
+        'baju_dapat',
+        'baju_ukuran',
+        'baju_qty',
 
         // Data Kontak & Alamat
         'address',
@@ -84,6 +87,8 @@ class Employee extends Model
         'allowance_position' => 'decimal:2',
         'bonus' => 'decimal:2',
         'union_deduction' => 'decimal:2',
+        'baju_dapat' => 'boolean',
+        'baju_qty' => 'integer',
         'tanggungan_anak' => 'integer',
     ];
 

@@ -29,6 +29,21 @@ class Position extends Model
     }
 
     /**
+     * Data baju hanya untuk jabatan pengawas ke atas.
+     */
+    public function isBajuEligible(): bool
+    {
+        $name = strtolower(trim((string) $this->name));
+        $name = preg_replace('/\s+/', ' ', $name);
+
+        return preg_match('/\bpengawas\b/', $name)
+            || preg_match('/\bsupervisor\b/', $name)
+            || preg_match('/\bkabag\b/', $name) || str_contains($name, 'kepala bagian')
+            || str_contains($name, 'assisten manager') || str_contains($name, 'asisten manager') || str_contains($name, 'assistant manager')
+            || preg_match('/\bmanager\b/', $name);
+    }
+
+    /**
      * Relasi ke Employees (Karyawans)
      */
     public function employees(): HasMany

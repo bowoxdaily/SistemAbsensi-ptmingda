@@ -34,14 +34,15 @@ class KaryawanGeographicSyncTest extends TestCase
         $headings = $export->headings();
         $widths = $export->columnWidths();
 
-        $this->assertCount(40, $headings);
-        $this->assertCount(40, $widths);
+        $this->assertCount(43, $headings);
+        $this->assertCount(43, $widths);
 
         $this->assertContains('Provinsi', $headings);
         $this->assertContains('Kabupaten/Kota', $headings);
         $this->assertContains('Kecamatan', $headings);
         $this->assertContains('Desa/Kelurahan', $headings);
         $this->assertContains('Kota', $headings);
+        $this->assertContains('Dapat Baju', $headings);
 
         $dummy = (object) [
             'employee_code' => 'EMP999',
@@ -83,12 +84,15 @@ class KaryawanGeographicSyncTest extends TestCase
             'postal_code' => '45253',
             'phone' => '081234567890',
             'email' => 'john@test.com',
+            'baju_dapat' => false,
+            'baju_ukuran' => null,
+            'baju_qty' => null,
             'emergency_contact_name' => 'Jane Doe',
             'emergency_contact_phone' => '081234567891',
         ];
 
         $mapped = $export->map($dummy);
-        $this->assertCount(40, $mapped);
+        $this->assertCount(43, $mapped);
         $this->assertEquals('JAWA BARAT', $mapped[30]);
         $this->assertEquals('KABUPATEN INDRAMAYU', $mapped[31]);
         $this->assertEquals('LOSARANG', $mapped[32]);

@@ -49,6 +49,12 @@ class KaryawanExport implements FromCollection, WithHeadings, WithMapping, WithS
             ->when(!empty($this->filters['work_schedule_id']), function ($query) {
                 return $query->where('work_schedule_id', $this->filters['work_schedule_id']);
             })
+            ->when(($this->filters['baju'] ?? '') === 'ya', function ($query) {
+                return $query->where('baju_dapat', true);
+            })
+            ->when(($this->filters['baju'] ?? '') === 'tidak', function ($query) {
+                return $query->where('baju_dapat', false);
+            })
             ->orderBy('employee_code', 'asc')
             ->get();
     }
@@ -99,6 +105,9 @@ class KaryawanExport implements FromCollection, WithHeadings, WithMapping, WithS
             'Email',
             'Kontak Darurat (Nama)',
             'Kontak Darurat (No)',
+            'Dapat Baju',
+            'Ukuran Baju',
+            'Qty Baju',
         ];
     }
 
@@ -149,6 +158,9 @@ class KaryawanExport implements FromCollection, WithHeadings, WithMapping, WithS
             $karyawan->email ?? '-',
             $karyawan->emergency_contact_name ?? '-',
             $karyawan->emergency_contact_phone ?? '-',
+            $karyawan->baju_dapat ? 'Ya' : 'Tidak',
+            $karyawan->baju_ukuran ?? '-',
+            $karyawan->baju_qty ?? '-',
         ];
     }
 
@@ -198,6 +210,9 @@ class KaryawanExport implements FromCollection, WithHeadings, WithMapping, WithS
             'AL' => 25, // Email
             'AM' => 25, // Kontak Darurat Nama
             'AN' => 15, // Kontak Darurat No
+            'AO' => 12, // Dapat Baju
+            'AP' => 12, // Ukuran Baju
+            'AQ' => 10, // Qty Baju
         ];
     }
 
