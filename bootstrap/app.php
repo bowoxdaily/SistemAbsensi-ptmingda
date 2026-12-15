@@ -19,6 +19,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'guest_monitor' => \App\Http\Middleware\EnsureUserIsGuest::class,
             'viewer' => \App\Http\Middleware\EnsureUserIsViewer::class,
             'superadmin' => \App\Http\Middleware\EnsureUserIsSuperAdmin::class,
+            'feature' => \App\Http\Middleware\EnsureUserHasFeatureAccess::class,
         ]);
 
         // Note: EnsureFrontendRequestsAreStateful is intentionally NOT added here.

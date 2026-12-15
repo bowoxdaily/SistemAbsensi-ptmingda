@@ -93,8 +93,8 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/admin/department/export', [DepartmentController::class, 'export'])->name('admin.department.export');
         Route::get('/admin/sub-departments', [SubDepartmentController::class, 'index'])->name('admin.sub-departments.index');
         Route::post('/admin/karyawan/import', [KaryawanController::class, 'import'])->name('admin.karyawan.import');
-        Route::post('/admin/karyawan/baju/import', [KaryawanController::class, 'bajuImport'])->name('admin.karyawan.baju.import');
-        Route::post('/admin/karyawan/mcu/import', [KaryawanController::class, 'mcuImport'])->name('admin.karyawan.mcu.import');
+        Route::post('/admin/karyawan/baju/import', [KaryawanController::class, 'bajuImport'])->name('admin.karyawan.baju.import')->middleware('feature:baju');
+        Route::post('/admin/karyawan/mcu/import', [KaryawanController::class, 'mcuImport'])->name('admin.karyawan.mcu.import')->middleware('feature:mcu');
         Route::post('/admin/karyawan/import-data-kosong', [KaryawanController::class, 'importDataKosong'])->name('admin.karyawan.import-data-kosong');
         Route::post('/admin/karyawan/update-salary-base', [KaryawanController::class, 'updateSalaryBase'])->name('admin.karyawan.update-salary-base');
         Route::get('/admin/karyawan/template', [KaryawanController::class, 'downloadTemplate'])->name('admin.karyawan.template');
@@ -180,11 +180,11 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/admin/karyawan', [KaryawanController::class, 'dashboard'])->name('admin.karyawan.index');
         Route::get('/admin/karyawan/export', [KaryawanController::class, 'export'])->name('admin.karyawan.export');
         Route::get('/admin/karyawan/masa-percobaan', [KaryawanController::class, 'probationPage'])->name('admin.karyawan.probation');
-        Route::get('/admin/karyawan/bpjs', [KaryawanController::class, 'bpjsPage'])->name('admin.karyawan.bpjs');
-        Route::get('/admin/karyawan/baju', [KaryawanController::class, 'bajuPage'])->name('admin.karyawan.baju');
-        Route::get('/admin/karyawan/mcu', [KaryawanController::class, 'mcuPage'])->name('admin.karyawan.mcu');
-        Route::get('/admin/karyawan/baju/export', [KaryawanController::class, 'bajuExport'])->name('admin.karyawan.baju.export');
-        Route::get('/admin/karyawan/mcu/export', [KaryawanController::class, 'mcuExport'])->name('admin.karyawan.mcu.export');
+        Route::get('/admin/karyawan/bpjs', [KaryawanController::class, 'bpjsPage'])->name('admin.karyawan.bpjs')->middleware('feature:bpjs');
+        Route::get('/admin/karyawan/baju', [KaryawanController::class, 'bajuPage'])->name('admin.karyawan.baju')->middleware('feature:baju');
+        Route::get('/admin/karyawan/mcu', [KaryawanController::class, 'mcuPage'])->name('admin.karyawan.mcu')->middleware('feature:mcu');
+        Route::get('/admin/karyawan/baju/export', [KaryawanController::class, 'bajuExport'])->name('admin.karyawan.baju.export')->middleware('feature:baju');
+        Route::get('/admin/karyawan/mcu/export', [KaryawanController::class, 'mcuExport'])->name('admin.karyawan.mcu.export')->middleware('feature:mcu');
 
         Route::get('/admin/karyawan/masa-percobaan/export', [KaryawanController::class, 'probationExport'])->name('admin.karyawan.probation.export');
         Route::post('/admin/karyawan/masa-percobaan/unlock', [KaryawanController::class, 'probationUnlock'])->name('admin.karyawan.probation.unlock')->middleware('throttle:5,1');
@@ -213,10 +213,10 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/admin/profile', [\App\Http\Controllers\Admin\AdminProfileController::class, 'index'])->name('admin.profile.index');
 
         // Warning Letters Management (View only - API handles POST/PUT/DELETE)
-        Route::get('/admin/warning-letters', [WarningLetterController::class, 'index'])->name('admin.warning-letters.index');
-        Route::get('/admin/warning-letters/export', [WarningLetterController::class, 'export'])->name('admin.warning-letters.export');
-        Route::get('/admin/call-letters', [\App\Http\Controllers\Admin\CallLetterController::class, 'index'])->name('admin.call-letters.index');
-        Route::get('/admin/call-letters/{id}/document', [\App\Http\Controllers\Admin\CallLetterController::class, 'downloadDocument'])->name('admin.call-letters.document');
+        Route::get('/admin/warning-letters', [WarningLetterController::class, 'index'])->name('admin.warning-letters.index')->middleware('feature:sdm');
+        Route::get('/admin/warning-letters/export', [WarningLetterController::class, 'export'])->name('admin.warning-letters.export')->middleware('feature:sdm');
+        Route::get('/admin/call-letters', [\App\Http\Controllers\Admin\CallLetterController::class, 'index'])->name('admin.call-letters.index')->middleware('feature:sdm');
+        Route::get('/admin/call-letters/{id}/document', [\App\Http\Controllers\Admin\CallLetterController::class, 'downloadDocument'])->name('admin.call-letters.document')->middleware('feature:sdm');
 
         // Calendar Agenda & Birthday (View only)
         Route::get('/admin/calendar', [EmployeeCalendarController::class, 'index'])->name('admin.calendar.index');
@@ -232,6 +232,7 @@ Route::middleware(['auth'])->group(function () {
     // Account Management (Superadmin only)
     Route::middleware('auth')->group(function () {
         Route::get('/admin/account-management', [\App\Http\Controllers\Admin\AccountManagementController::class, 'index'])->name('admin.account-management.index');
+        Route::get('/admin/feature-access', [\App\Http\Controllers\Admin\FeatureAccessController::class, 'index'])->name('admin.feature-access.index')->middleware('superadmin');
     });
 
     // Employee Routes (View only - API handles POST/PUT/DELETE)

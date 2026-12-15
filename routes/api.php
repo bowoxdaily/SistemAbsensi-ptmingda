@@ -134,9 +134,9 @@ Route::middleware(['web', 'auth'])->prefix('karyawan')->group(function () {
     Route::get('/master-data', [KaryawanController::class, 'getMasterData']);
     Route::get('/status-report', [KaryawanController::class, 'statusReport']);
     Route::get('/probation', [KaryawanController::class, 'probationList']);
-    Route::get('/bpjs', [KaryawanController::class, 'bpjsList']);
-    Route::get('/baju', [KaryawanController::class, 'bajuList']);
-    Route::get('/mcu', [KaryawanController::class, 'mcuList']);
+    Route::get('/bpjs', [KaryawanController::class, 'bpjsList'])->middleware('feature:bpjs');
+    Route::get('/baju', [KaryawanController::class, 'bajuList'])->middleware('feature:baju');
+    Route::get('/mcu', [KaryawanController::class, 'mcuList'])->middleware('feature:mcu');
     Route::get('/', [KaryawanController::class, 'index']);
     Route::get('/{id}', [KaryawanController::class, 'show']);
     Route::get('/{id}/profile-photo/download', [KaryawanController::class, 'downloadProfilePhoto']);
@@ -146,9 +146,9 @@ Route::middleware(['web', 'auth'])->prefix('karyawan')->group(function () {
 Route::middleware(['web', 'auth', 'admin'])->prefix('karyawan')->group(function () {
     Route::post('/', [KaryawanController::class, 'store']);
     Route::put('/{id}', [KaryawanController::class, 'update']);
-    Route::put('/{id}/bpjs', [KaryawanController::class, 'bpjsUpdate']);
-    Route::put('/{id}/baju', [KaryawanController::class, 'bajuUpdate']);
-    Route::put('/{id}/mcu', [KaryawanController::class, 'mcuUpdate']);
+    Route::put('/{id}/bpjs', [KaryawanController::class, 'bpjsUpdate'])->middleware('feature:bpjs');
+    Route::put('/{id}/baju', [KaryawanController::class, 'bajuUpdate'])->middleware('feature:baju');
+    Route::put('/{id}/mcu', [KaryawanController::class, 'mcuUpdate'])->middleware('feature:mcu');
     Route::post('/{id}/profile-photo', [KaryawanController::class, 'updateProfilePhoto']);
     Route::delete('/{id}', [KaryawanController::class, 'destroy']);
     Route::post('/parse-address', [KaryawanController::class, 'parseAddress']);
@@ -299,6 +299,11 @@ Route::middleware(['web', 'auth', 'superadmin'])->prefix('admin/account-manageme
     Route::put('/change-password/{id}', [\App\Http\Controllers\Admin\AccountManagementController::class, 'changePassword']);
 });
 
+// Feature Access API (Superadmin only)
+Route::middleware(['web', 'auth', 'superadmin'])->prefix('admin/feature-access')->group(function () {
+    Route::put('/{user}', [\App\Http\Controllers\Admin\FeatureAccessController::class, 'update']);
+});
+
 // Office Settings API
 Route::middleware(['web', 'auth', 'admin'])->prefix('settings/office')->group(function () {
     Route::get('/', [\App\Http\Controllers\Admin\OfficeSettingController::class, 'show']);
@@ -360,7 +365,7 @@ Route::middleware(['web', 'auth'])->prefix('employee/leave')->group(function () 
 });
 
 // Manual IR Call Letters API
-Route::middleware(['web', 'auth', 'viewer'])->prefix('admin/call-letters')->group(function () {
+Route::middleware(['web', 'auth', 'viewer', 'feature:sdm'])->prefix('admin/call-letters')->group(function () {
     Route::get('/employees', [\App\Http\Controllers\Admin\CallLetterController::class, 'employees']);
     Route::get('/', [\App\Http\Controllers\Admin\CallLetterController::class, 'list']);
     Route::get('/{id}', [\App\Http\Controllers\Admin\CallLetterController::class, 'detail']);
@@ -370,7 +375,7 @@ Route::middleware(['web', 'auth', 'viewer'])->prefix('admin/call-letters')->grou
 });
 
 // Warning Letters Management API (admin, manager, viewer - full access)
-Route::middleware(['web', 'auth', 'viewer'])->prefix('admin/warning-letters')->group(function () {
+Route::middleware(['web', 'auth', 'viewer', 'feature:sdm'])->prefix('admin/warning-letters')->group(function () {
     Route::get('/', [WarningLetterController::class, 'list']);
     Route::get('/statistics', [WarningLetterController::class, 'statistics']);
     Route::post('/generate-number', [WarningLetterController::class, 'generateNumber']);

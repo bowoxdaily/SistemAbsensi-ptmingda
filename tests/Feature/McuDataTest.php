@@ -31,6 +31,7 @@ class McuDataTest extends TestCase
             $table->string('email')->unique();
             $table->string('password');
             $table->string('role')->default('viewer');
+            $table->json('features')->nullable();
             $table->timestamps();
         });
 
@@ -64,6 +65,7 @@ class McuDataTest extends TestCase
             $table->json('mcu')->nullable();
             $table->timestamps();
         });
+
     }
 
     protected function tearDown(): void
@@ -75,13 +77,14 @@ class McuDataTest extends TestCase
         parent::tearDown();
     }
 
-    private function admin(): User
+    private function admin(array $features = ['mcu']): User
     {
         return User::create([
             'name' => 'Admin',
             'email' => 'admin@example.test',
             'password' => bcrypt('secret'),
             'role' => 'admin',
+            'features' => $features,
         ]);
     }
 
@@ -92,6 +95,40 @@ class McuDataTest extends TestCase
             'name' => 'Karyawan Uji',
             'status' => 'active',
         ], $attributes));
+    }
+
+    public function test_user_di_luar_whitelist_tidak_bisa_akses_mcu(): void
+    {
+        $user = $this->admin([]);
+        $employee = $this->employee();
+
+        $this->assertFalse($user->hasMcuAccess());
+
+        $this->actingAs($user)->get('/admin/karyawan/mcu')->assertForbidden();
+        $this->actingAs($user)->get('/admin/karyawan/mcu/export')->assertForbidden();
+        $this->actingAs($user)->postJson('/admin/karyawan/mcu/import')->assertForbidden();
+        $this->actingAs($user)->getJson('/api/karyawan/mcu')->assertForbidden();
+        $this->actingAs($user)
+            ->putJson("/api/karyawan/{$employee->id}/mcu", ['mcu' => []])
+            ->assertForbidden();
+    }
+
+    public function test_user_whitelist_bisa_akses_mcu(): void
+    {
+        $user = $this->admin(['mcu']);
+
+        $employee = $this->employee();
+
+        $this->assertTrue($user->hasMcuAccess());
+
+        $this->actingAs($user)->getJson('/api/karyawan/mcu')->assertOk();
+        $this->actingAs($user)
+            ->putJson("/api/karyawan/{$employee->id}/mcu", [
+                'mcu' => [['tanggal' => '2025-01-01', 'status' => 'fit', 'klinik' => 'Klinik A']],
+            ])
+            ->assertOk();
+
+        $this->assertSame('fit', $employee->fresh()->mcu[0]['status']);
     }
 
     public function test_update_mcu_menyimpan_lima_baris_dan_membuang_baris_kosong(): void
@@ -155,6 +192,7 @@ class McuDataTest extends TestCase
             'email' => 'viewer@example.test',
             'password' => bcrypt('secret'),
             'role' => 'viewer',
+            'features' => ['mcu'],
         ]);
 
         $this->actingAs($viewer)

@@ -182,31 +182,32 @@
                 </a>
             </li>
 
-            <!-- Menu Header - SDM & Disiplin -->
-            <li class="menu-header small text-uppercase">
-                <span class="menu-header-text">SDM & Disiplin</span>
-            </li>
+            @if (Auth::user()->hasSdmAccess())
+                <!-- Menu Header - SDM & Disiplin -->
+                <li class="menu-header small text-uppercase">
+                    <span class="menu-header-text">SDM & Disiplin</span>
+                </li>
 
-            <li class="menu-item {{ request()->routeIs('admin.call-letters.*') ? 'active' : '' }}">
-                <a href="{{ route('admin.call-letters.index') }}" class="menu-link"><i class="menu-icon tf-icons bx bx-envelope"></i><div>Surat Panggilan</div></a>
-            </li>
+                <li class="menu-item {{ request()->routeIs('admin.call-letters.*') ? 'active' : '' }}">
+                    <a href="{{ route('admin.call-letters.index') }}" class="menu-link"><i class="menu-icon tf-icons bx bx-envelope"></i><div>Surat Panggilan</div></a>
+                </li>
 
-            <!-- Surat Peringatan -->
-            <!-- Surat Peringatan -->
-            <li class="menu-item {{ request()->routeIs('admin.warning-letters.*') ? 'active' : '' }}">
-                <a href="{{ route('admin.warning-letters.index') }}" class="menu-link">
-                    <i class="menu-icon tf-icons bx bx-error-circle"></i>
-                    <div data-i18n="WarningLetter">Surat Peringatan</div>
-                    @php
-                        $activeSpCount = \App\Models\WarningLetter::where('status', 'aktif')
-                            ->where(fn ($query) => $query->whereNull('completion_date')->orWhereDate('completion_date', '>', today()))
-                            ->count();
-                    @endphp
-                    @if($activeSpCount > 0)
-                        <span class="badge bg-danger badge-notifications ms-auto">{{ $activeSpCount }}</span>
-                    @endif
-                </a>
-            </li>
+                <!-- Surat Peringatan -->
+                <li class="menu-item {{ request()->routeIs('admin.warning-letters.*') ? 'active' : '' }}">
+                    <a href="{{ route('admin.warning-letters.index') }}" class="menu-link">
+                        <i class="menu-icon tf-icons bx bx-error-circle"></i>
+                        <div data-i18n="WarningLetter">Surat Peringatan</div>
+                        @php
+                            $activeSpCount = \App\Models\WarningLetter::where('status', 'aktif')
+                                ->where(fn ($query) => $query->whereNull('completion_date')->orWhereDate('completion_date', '>', today()))
+                                ->count();
+                        @endphp
+                        @if($activeSpCount > 0)
+                            <span class="badge bg-danger badge-notifications ms-auto">{{ $activeSpCount }}</span>
+                        @endif
+                    </a>
+                </li>
+            @endif
 
             <!-- Menu Header - Laporan -->
             <li class="menu-header small text-uppercase">
@@ -246,28 +247,34 @@
             </li>
 
             <!-- Data BPJS -->
-            <li class="menu-item {{ request()->routeIs('admin.karyawan.bpjs') ? 'active' : '' }}">
-                <a href="{{ route('admin.karyawan.bpjs') }}" class="menu-link">
-                    <i class="menu-icon tf-icons bx bx-health"></i>
-                    <div data-i18n="Data BPJS">Data BPJS</div>
-                </a>
-            </li>
+            @if (Auth::user()->hasBpjsAccess())
+                <li class="menu-item {{ request()->routeIs('admin.karyawan.bpjs') ? 'active' : '' }}">
+                    <a href="{{ route('admin.karyawan.bpjs') }}" class="menu-link">
+                        <i class="menu-icon tf-icons bx bx-health"></i>
+                        <div data-i18n="Data BPJS">Data BPJS</div>
+                    </a>
+                </li>
+            @endif
 
             <!-- Data Baju -->
-            <li class="menu-item {{ request()->routeIs('admin.karyawan.baju') ? 'active' : '' }}">
-                <a href="{{ route('admin.karyawan.baju') }}" class="menu-link">
-                    <i class="menu-icon tf-icons bx bx-closet"></i>
-                    <div data-i18n="Data Baju">Data Baju</div>
-                </a>
-            </li>
+            @if (Auth::user()->hasBajuAccess())
+                <li class="menu-item {{ request()->routeIs('admin.karyawan.baju') ? 'active' : '' }}">
+                    <a href="{{ route('admin.karyawan.baju') }}" class="menu-link">
+                        <i class="menu-icon tf-icons bx bx-closet"></i>
+                        <div data-i18n="Data Baju">Data Baju</div>
+                    </a>
+                </li>
+            @endif
 
             <!-- Data MCU -->
-            <li class="menu-item {{ request()->routeIs('admin.karyawan.mcu') ? 'active' : '' }}">
-                <a href="{{ route('admin.karyawan.mcu') }}" class="menu-link">
-                    <i class="menu-icon tf-icons bx bx-health"></i>
-                    <div data-i18n="Data MCU">Data MCU</div>
-                </a>
-            </li>
+            @if (Auth::user()->hasMcuAccess())
+                <li class="menu-item {{ request()->routeIs('admin.karyawan.mcu') ? 'active' : '' }}">
+                    <a href="{{ route('admin.karyawan.mcu') }}" class="menu-link">
+                        <i class="menu-icon tf-icons bx bx-health"></i>
+                        <div data-i18n="Data MCU">Data MCU</div>
+                    </a>
+                </li>
+            @endif
 
             <!-- Kalender Ulang Tahun -->
             <li class="menu-item {{ request()->routeIs('admin.calendar.index') ? 'active' : '' }}">
@@ -372,6 +379,12 @@
                         <div data-i18n="AccountMgmt">Management Akun</div>
                     </a>
                 </li>
+                <li class="menu-item {{ request()->routeIs('admin.feature-access.*') ? 'active' : '' }}">
+                    <a href="{{ route('admin.feature-access.index') }}" class="menu-link">
+                        <i class="menu-icon tf-icons bx bx-key"></i>
+                        <div data-i18n="FeatureAccess">Akses Fitur</div>
+                    </a>
+                </li>
             @endif
 
         @elseif (Auth::user()->role == 'viewer')
@@ -420,32 +433,34 @@
                 </a>
             </li>
 
-            <li class="menu-header small text-uppercase">
-                <span class="menu-header-text">SDM & Disiplin</span>
-            </li>
+            @if (Auth::user()->hasSdmAccess())
+                <li class="menu-header small text-uppercase">
+                    <span class="menu-header-text">SDM & Disiplin</span>
+                </li>
 
-            <li class="menu-item {{ request()->routeIs('admin.call-letters.*') ? 'active' : '' }}">
-                <a href="{{ route('admin.call-letters.index') }}" class="menu-link">
-                    <i class="menu-icon tf-icons bx bx-envelope"></i>
-                    <div>Surat Panggilan</div>
-                </a>
-            </li>
+                <li class="menu-item {{ request()->routeIs('admin.call-letters.*') ? 'active' : '' }}">
+                    <a href="{{ route('admin.call-letters.index') }}" class="menu-link">
+                        <i class="menu-icon tf-icons bx bx-envelope"></i>
+                        <div>Surat Panggilan</div>
+                    </a>
+                </li>
 
-            <!-- Surat Peringatan -->
-            <li class="menu-item {{ request()->routeIs('admin.warning-letters.*') ? 'active' : '' }}">
-                <a href="{{ route('admin.warning-letters.index') }}" class="menu-link">
-                    <i class="menu-icon tf-icons bx bx-error-circle"></i>
-                    <div data-i18n="WarningLetter">Surat Peringatan</div>
-                    @php
-                        $activeSpCount = \App\Models\WarningLetter::where('status', 'aktif')
-                            ->where(fn ($query) => $query->whereNull('completion_date')->orWhereDate('completion_date', '>', today()))
-                            ->count();
-                    @endphp
-                    @if($activeSpCount > 0)
-                        <span class="badge bg-danger badge-notifications ms-auto">{{ $activeSpCount }}</span>
-                    @endif
-                </a>
-            </li>
+                <!-- Surat Peringatan -->
+                <li class="menu-item {{ request()->routeIs('admin.warning-letters.*') ? 'active' : '' }}">
+                    <a href="{{ route('admin.warning-letters.index') }}" class="menu-link">
+                        <i class="menu-icon tf-icons bx bx-error-circle"></i>
+                        <div data-i18n="WarningLetter">Surat Peringatan</div>
+                        @php
+                            $activeSpCount = \App\Models\WarningLetter::where('status', 'aktif')
+                                ->where(fn ($query) => $query->whereNull('completion_date')->orWhereDate('completion_date', '>', today()))
+                                ->count();
+                        @endphp
+                        @if($activeSpCount > 0)
+                            <span class="badge bg-danger badge-notifications ms-auto">{{ $activeSpCount }}</span>
+                        @endif
+                    </a>
+                </li>
+            @endif
 
             <li class="menu-header small text-uppercase">
                 <span class="menu-header-text">Master Data</span>
@@ -468,28 +483,34 @@
             </li>
 
             <!-- Data BPJS (Read Only) -->
-            <li class="menu-item {{ request()->routeIs('admin.karyawan.bpjs') ? 'active' : '' }}">
-                <a href="{{ route('admin.karyawan.bpjs') }}" class="menu-link">
-                    <i class="menu-icon tf-icons bx bx-health"></i>
-                    <div data-i18n="Data BPJS">Data BPJS</div>
-                </a>
-            </li>
+            @if (Auth::user()->hasBpjsAccess())
+                <li class="menu-item {{ request()->routeIs('admin.karyawan.bpjs') ? 'active' : '' }}">
+                    <a href="{{ route('admin.karyawan.bpjs') }}" class="menu-link">
+                        <i class="menu-icon tf-icons bx bx-health"></i>
+                        <div data-i18n="Data BPJS">Data BPJS</div>
+                    </a>
+                </li>
+            @endif
 
             <!-- Data Baju (Read Only) -->
-            <li class="menu-item {{ request()->routeIs('admin.karyawan.baju') ? 'active' : '' }}">
-                <a href="{{ route('admin.karyawan.baju') }}" class="menu-link">
-                    <i class="menu-icon tf-icons bx bx-closet"></i>
-                    <div data-i18n="Data Baju">Data Baju</div>
-                </a>
-            </li>
+            @if (Auth::user()->hasBajuAccess())
+                <li class="menu-item {{ request()->routeIs('admin.karyawan.baju') ? 'active' : '' }}">
+                    <a href="{{ route('admin.karyawan.baju') }}" class="menu-link">
+                        <i class="menu-icon tf-icons bx bx-closet"></i>
+                        <div data-i18n="Data Baju">Data Baju</div>
+                    </a>
+                </li>
+            @endif
 
             <!-- Data MCU (Read Only) -->
-            <li class="menu-item {{ request()->routeIs('admin.karyawan.mcu') ? 'active' : '' }}">
-                <a href="{{ route('admin.karyawan.mcu') }}" class="menu-link">
-                    <i class="menu-icon tf-icons bx bx-health"></i>
-                    <div data-i18n="Data MCU">Data MCU</div>
-                </a>
-            </li>
+            @if (Auth::user()->hasMcuAccess())
+                <li class="menu-item {{ request()->routeIs('admin.karyawan.mcu') ? 'active' : '' }}">
+                    <a href="{{ route('admin.karyawan.mcu') }}" class="menu-link">
+                        <i class="menu-icon tf-icons bx bx-health"></i>
+                        <div data-i18n="Data MCU">Data MCU</div>
+                    </a>
+                </li>
+            @endif
 
             <li class="menu-header small text-uppercase">
                 <span class="menu-header-text">Akun</span>

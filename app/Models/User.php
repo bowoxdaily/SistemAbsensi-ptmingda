@@ -16,6 +16,16 @@ class User extends Authenticatable
     use HasApiTokens, HasFactory, Notifiable, CanResetPassword;
 
     /**
+     * Fitur yang bisa di-whitelist per akun (dikelola superadmin).
+     */
+    public const FEATURES = [
+        'mcu' => 'Data MCU',
+        'baju' => 'Data Baju',
+        'bpjs' => 'Data BPJS',
+        'sdm' => 'SDM & Disiplin',
+    ];
+
+    /**
      * The attributes that are mass assignable.
      *
      * @var list<string>
@@ -28,6 +38,7 @@ class User extends Authenticatable
         'password',
         'profile_photo',
         'role',
+        'features',
     ];
 
     /**
@@ -59,6 +70,7 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'features' => 'array',
         ];
     }
 
@@ -78,6 +90,34 @@ class User extends Authenticatable
         }
 
         return \Illuminate\Support\Facades\Storage::disk('r2')->url(ltrim($path, '/'));
+    }
+
+    /**
+     * Cek akses fitur yang di-whitelist superadmin.
+     */
+    public function hasFeature(string $feature): bool
+    {
+        return in_array($feature, $this->features ?? [], true);
+    }
+
+    public function hasMcuAccess(): bool
+    {
+        return $this->hasFeature('mcu');
+    }
+
+    public function hasBajuAccess(): bool
+    {
+        return $this->hasFeature('baju');
+    }
+
+    public function hasBpjsAccess(): bool
+    {
+        return $this->hasFeature('bpjs');
+    }
+
+    public function hasSdmAccess(): bool
+    {
+        return $this->hasFeature('sdm');
     }
 
     /**
