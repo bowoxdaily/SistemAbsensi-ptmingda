@@ -184,6 +184,21 @@ class McuDataTest extends TestCase
         $response->assertJsonPath('data.0.mcu.0.status', 'unfit');
     }
 
+    public function test_list_mcu_menampilkan_semua_status_karyawan(): void
+    {
+        $this->employee();
+        $this->employee(['employee_code' => 'EMP002', 'name' => 'Karyawan Resign', 'status' => 'resign']);
+        $this->employee(['employee_code' => 'EMP003', 'name' => 'Karyawan Nonaktif', 'status' => 'inactive']);
+
+        $response = $this->actingAs($this->admin())
+            ->getJson('/api/karyawan/mcu?per_page=all');
+
+        $response->assertOk()->assertJsonCount(3, 'data');
+
+        $statuses = collect($response->json('data'))->pluck('status')->all();
+        $this->assertEqualsCanonicalizing(['active', 'inactive', 'resign'], $statuses);
+    }
+
     public function test_import_merge_hanya_menimpa_baris_yang_diisi(): void
     {
         $employee = $this->employee([
@@ -262,6 +277,26 @@ class McuDataTest extends TestCase
         $this->assertNull($employee->fresh()->mcu);
     }
 
+    public function test_import_menerima_karyawan_non_aktif(): void
+    {
+        $employee = $this->employee([
+            'status' => 'resign',
+            'mcu' => [['tanggal' => '2024-01-05', 'status' => 'fit', 'klinik' => 'Klinik A']],
+        ]);
+
+        $import = new McuImport();
+        $import->collection(collect([[
+            'kode_karyawan' => 'EMP001',
+            'mcu_1_tanggal' => '05/01/2025',
+            'mcu_1_status' => 'Fit',
+            'mcu_1_klinik' => 'Klinik Z',
+        ]]));
+
+        $this->assertSame([], $import->errors);
+        $this->assertSame(1, $import->updated);
+        $this->assertSame('2025-01-05', $employee->fresh()->mcu[0]['tanggal']);
+    }
+
     public function test_import_menerima_tanggal_dd_mm_yyyy(): void
     {
         $employee = $this->employee();
@@ -307,9 +342,16 @@ class McuDataTest extends TestCase
         $this->assertSame('fit_with_note', $saved[1]['status']);
 
         $sheet = IOFactory::load(Storage::disk('local')->path($path))->getActiveSheet();
-        $this->assertSame('dd/mm/yyyy', $sheet->getStyle('F2')->getNumberFormat()->getFormatCode());
-        $this->assertSame('date', $sheet->getCell('F2')->getDataValidation()->getType(),
+        $this->assertSame('Status Karyawan', $sheet->getCell('C1')->getValue());
+        $this->assertSame('Aktif', $sheet->getCell('C2')->getValue());
+        $this->assertSame('dd/mm/yyyy', $sheet->getStyle('G2')->getNumberFormat()->getFormatCode());
+        $this->assertSame('date', $sheet->getCell('G2')->getDataValidation()->getType(),
             'Kolom tanggal harus bertipe date supaya Excel menampilkan date picker');
+        $this->assertSame('list', $sheet->getCell('H2')->getDataValidation()->getType(),
+            'Kolom status MCU harus dropdown');
+        $this->assertSame('"Fit,Fit dengan Catatan,Tidak Fit"', $sheet->getCell('H2')->getDataValidation()->getFormula1());
+        // Xlsx writer membalik flag; true = panah dropdown tampil (showDropDown="0").
+        $this->assertTrue($sheet->getCell('H2')->getDataValidation()->getShowDropDown());
 
         Storage::disk('local')->deleteDirectory('mcu-test');
     }

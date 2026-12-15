@@ -30,8 +30,8 @@ class McuImport implements ToCollection, WithHeadingRow
 
             $employee = Karyawans::where('employee_code', $code)->first();
 
-            if (!$employee || $employee->status !== 'active') {
-                $this->errors[] = "Baris {$line}: kode {$code} tidak ditemukan atau tidak aktif.";
+            if (!$employee) {
+                $this->errors[] = "Baris {$line}: kode {$code} tidak ditemukan.";
                 continue;
             }
 

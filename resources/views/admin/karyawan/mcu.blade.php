@@ -91,6 +91,7 @@
                             <th>No</th>
                             <th>Kode</th>
                             <th>Nama</th>
+                            <th>Status</th>
                             <th>Departemen</th>
                             <th>Posisi</th>
                             <th>MCU Terakhir</th>
@@ -237,6 +238,16 @@ function statusBadge(status) {
     return `<span class="badge ${cls}">${esc(statusLabels[status] || status)}</span>`;
 }
 
+function employeeStatusBadge(status) {
+    if (!status) return '<span class="text-muted">-</span>';
+    const cls = {
+        active: 'success', inactive: 'secondary', resign: 'danger',
+        mangkir: 'warning', gagal_probation: 'warning', pending: 'info', phk: 'dark'
+    }[status] || 'secondary';
+    const label = String(status).replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+    return `<span class="badge bg-label-${cls}">${esc(label)}</span>`;
+}
+
 function renderActiveBadges() {
     const chips = [];
     const kw = $('#searchInput').val().trim();
@@ -272,7 +283,7 @@ function loadData(page) {
     if ($('#perPageSelect').val() !== 'all') params.set('page', currentPage);
 
     const spin = '<div class="spinner-border text-primary" role="status"></div>';
-    $('#tableBody').html(`<tr><td colspan="7" class="text-center py-4">${spin}</td></tr>`);
+    $('#tableBody').html(`<tr><td colspan="8" class="text-center py-4">${spin}</td></tr>`);
     $('#mobileCards').html(`<div class="text-center py-4">${spin}</div>`);
 
     apiFetch('/api/karyawan/mcu?' + params.toString()).then(r => {
@@ -282,7 +293,7 @@ function loadData(page) {
         renderPagination(r.meta);
     }).catch(err => {
         const msg = esc(err.message || 'Gagal memuat data');
-        $('#tableBody').html(`<tr><td colspan="7" class="text-center text-danger py-4">${msg}</td></tr>`);
+        $('#tableBody').html(`<tr><td colspan="8" class="text-center text-danger py-4">${msg}</td></tr>`);
         $('#mobileCards').html(`<div class="p-3 text-center text-danger">${msg}</div>`);
     });
 }
@@ -297,7 +308,7 @@ function renderRows(rows, meta) {
     rows.forEach(e => { rowsById[e.id] = e; });
 
     if (!rows.length) {
-        $('#tableBody').html('<tr><td colspan="7" class="text-center text-muted py-4">Tidak ada data</td></tr>');
+        $('#tableBody').html('<tr><td colspan="8" class="text-center text-muted py-4">Tidak ada data</td></tr>');
         $('#mobileCards').html('<div class="p-3 text-center text-muted">Tidak ada data</div>');
         return;
     }
@@ -317,6 +328,7 @@ function renderRows(rows, meta) {
             <td>${no}</td>
             <td><code>${esc(e.employee_code)}</code></td>
             <td>${esc(e.name)}</td>
+            <td>${employeeStatusBadge(e.status)}</td>
             <td>${esc(e.department || '-')}</td>
             <td>${esc(e.position || '-')}</td>
             <td>${lastHtml}</td>
@@ -332,6 +344,7 @@ function renderRows(rows, meta) {
                 <div class="d-flex align-items-center gap-2">${editButton(e)}</div>
             </div>
             <div class="mt-2 small">
+                <div>Status: ${employeeStatusBadge(e.status)}</div>
                 <div>Posisi: ${esc(e.position || '-')}</div>
                 <div class="mt-1">MCU terakhir: ${lastHtml}</div>
             </div>

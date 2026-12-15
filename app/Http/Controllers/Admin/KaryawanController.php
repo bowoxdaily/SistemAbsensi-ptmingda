@@ -1358,7 +1358,7 @@ class KaryawanController extends Controller
     }
 
     /**
-     * API: daftar karyawan aktif beserta riwayat MCU.
+     * API: daftar semua karyawan (semua status) beserta riwayat MCU.
      */
     public function mcuList(Request $request)
     {
@@ -1450,6 +1450,7 @@ class KaryawanController extends Controller
             'id' => $e->id,
             'employee_code' => $e->employee_code,
             'name' => $e->name,
+            'status' => $e->status,
             'department' => $e->department->name ?? null,
             'sub_department' => $e->subDepartment->name ?? null,
             'position' => $e->position->name ?? null,
@@ -1458,7 +1459,7 @@ class KaryawanController extends Controller
     }
 
     /**
-     * Query dasar Data MCU: karyawan aktif dengan filter.
+     * Query dasar Data MCU: semua status karyawan dengan filter.
      */
     private function mcuBaseQuery(Request $request)
     {
@@ -1466,7 +1467,6 @@ class KaryawanController extends Controller
         $departmentId = $request->get('department_id');
 
         return Karyawans::query()
-            ->where('status', 'active')
             ->when($search, function ($query) use ($search) {
                 $query->where(function ($q) use ($search) {
                     $q->where('name', 'like', "%{$search}%")

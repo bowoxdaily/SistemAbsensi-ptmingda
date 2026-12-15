@@ -23,7 +23,19 @@ class McuExport implements FromCollection, WithHeadings, WithMapping, WithStyles
         'unfit' => 'Tidak Fit',
     ];
 
-    private const TANGGAL_COLUMNS = ['F', 'I', 'L', 'O', 'R'];
+    public const EMPLOYEE_STATUS_LABEL = [
+        'active' => 'Aktif',
+        'inactive' => 'Tidak Aktif',
+        'resign' => 'Resign',
+        'mangkir' => 'Mangkir',
+        'gagal_probation' => 'Gagal Probation',
+        'pending' => 'Pending',
+        'phk' => 'PHK',
+    ];
+
+    private const TANGGAL_COLUMNS = ['G', 'J', 'M', 'P', 'S'];
+
+    private const STATUS_COLUMNS = ['H', 'K', 'N', 'Q', 'T'];
 
     public function __construct(private Collection $rows)
     {
@@ -36,7 +48,7 @@ class McuExport implements FromCollection, WithHeadings, WithMapping, WithStyles
 
     public function headings(): array
     {
-        $headings = ['Kode Karyawan', 'Nama', 'Departemen', 'Sub Departemen', 'Posisi'];
+        $headings = ['Kode Karyawan', 'Nama', 'Status Karyawan', 'Departemen', 'Sub Departemen', 'Posisi'];
 
         for ($i = 1; $i <= 5; $i++) {
             $headings[] = "MCU {$i} Tanggal";
@@ -57,6 +69,7 @@ class McuExport implements FromCollection, WithHeadings, WithMapping, WithStyles
         $data = [
             $employee->employee_code,
             $employee->name,
+            self::EMPLOYEE_STATUS_LABEL[$employee->status] ?? $employee->status,
             $employee->department->name ?? '',
             $employee->subDepartment->name ?? '',
             $employee->position->name ?? '',
@@ -81,7 +94,7 @@ class McuExport implements FromCollection, WithHeadings, WithMapping, WithStyles
     }
 
     /**
-     * Validasi tanggal + picker di Excel Web/WPS.
+     * Validasi tanggal + picker, dan dropdown status MCU.
      */
     public function registerEvents(): array
     {
@@ -99,6 +112,25 @@ class McuExport implements FromCollection, WithHeadings, WithMapping, WithStyles
                     $validation->setShowErrorMessage(true);
                     $validation->setErrorTitle('Tanggal tidak valid');
                     $validation->setError('Masukkan tanggal yang valid (dd/mm/yyyy).');
+
+                    $sheet->setDataValidation("{$column}2:{$column}1000", $validation);
+                }
+
+                $statusList = '"' . implode(',', array_values(self::STATUS_LABEL)) . '"';
+
+                foreach (self::STATUS_COLUMNS as $column) {
+                    $validation = new DataValidation();
+                    $validation->setType(DataValidation::TYPE_LIST);
+                    $validation->setFormula1($statusList);
+                    $validation->setAllowBlank(true);
+                    // Penulis Xlsx membalik nilai ini: true -> showDropDown="0" (panah tampil).
+                    $validation->setShowDropDown(true);
+                    $validation->setShowInputMessage(true);
+                    $validation->setPromptTitle('Status MCU');
+                    $validation->setPrompt('Pilih dari daftar.');
+                    $validation->setShowErrorMessage(true);
+                    $validation->setErrorTitle('Status tidak valid');
+                    $validation->setError('Pilih status: ' . implode(' / ', array_values(self::STATUS_LABEL)) . '.');
 
                     $sheet->setDataValidation("{$column}2:{$column}1000", $validation);
                 }
@@ -122,15 +154,16 @@ class McuExport implements FromCollection, WithHeadings, WithMapping, WithStyles
         $widths = [
             'A' => 18,
             'B' => 28,
-            'C' => 22,
+            'C' => 18,
             'D' => 22,
             'E' => 22,
+            'F' => 22,
         ];
 
         for ($i = 0; $i < 5; $i++) {
-            $widths[chr(70 + $i * 3)] = 14; // tanggal
-            $widths[chr(71 + $i * 3)] = 20; // status
-            $widths[chr(72 + $i * 3)] = 20; // klinik
+            $widths[chr(71 + $i * 3)] = 14; // tanggal
+            $widths[chr(72 + $i * 3)] = 20; // status
+            $widths[chr(73 + $i * 3)] = 20; // klinik
         }
 
         return $widths;
