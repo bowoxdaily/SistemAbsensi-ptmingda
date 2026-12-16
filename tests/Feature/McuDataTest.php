@@ -208,7 +208,7 @@ class McuDataTest extends TestCase
     {
         $this->employee([
             'mcu' => [
-                ['tanggal' => '2025-03-01', 'status' => 'unfit', 'klinik' => 'Klinik C'],
+                ['tanggal' => '2025-03-01', 'status' => 'temporary_unfit', 'klinik' => 'Klinik C'],
             ],
         ]);
         $this->employee(['employee_code' => 'EMP002', 'name' => 'Karyawan Lain']);
@@ -219,7 +219,7 @@ class McuDataTest extends TestCase
         $response->assertOk()->assertJsonPath('success', true);
         $response->assertJsonCount(1, 'data');
         $response->assertJsonPath('data.0.employee_code', 'EMP001');
-        $response->assertJsonPath('data.0.mcu.0.status', 'unfit');
+        $response->assertJsonPath('data.0.mcu.0.status', 'temporary_unfit');
     }
 
     public function test_list_mcu_menampilkan_semua_status_karyawan(): void
@@ -264,7 +264,7 @@ class McuDataTest extends TestCase
 
         $this->assertCount(2, $saved, 'Baris kosong di Excel tidak boleh menghapus data lama');
         $this->assertSame('2024-06-01', $saved[0]['tanggal']);
-        $this->assertSame('unfit', $saved[0]['status']);
+        $this->assertSame('temporary_unfit', $saved[0]['status']);
         $this->assertSame('2025-02-10', $saved[1]['tanggal'], 'MCU 2 lama harus tetap');
         $this->assertSame('Klinik B', $saved[1]['klinik']);
     }
@@ -387,7 +387,7 @@ class McuDataTest extends TestCase
             'Kolom tanggal harus bertipe date supaya Excel menampilkan date picker');
         $this->assertSame('list', $sheet->getCell('H2')->getDataValidation()->getType(),
             'Kolom status MCU harus dropdown');
-        $this->assertSame('"Fit,Fit dengan Catatan,Tidak Fit"', $sheet->getCell('H2')->getDataValidation()->getFormula1());
+        $this->assertSame('"Fit To Work,Fit With Note,Fit With Note Khusus,Temporary Unfit"', $sheet->getCell('H2')->getDataValidation()->getFormula1());
         // Xlsx writer membalik flag; true = panah dropdown tampil (showDropDown="0").
         $this->assertTrue($sheet->getCell('H2')->getDataValidation()->getShowDropDown());
 

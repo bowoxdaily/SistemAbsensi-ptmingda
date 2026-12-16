@@ -4,18 +4,16 @@ namespace App\Services;
 
 use App\Models\Attendance;
 use App\Models\Employee;
+use App\Models\Karyawans;
 use App\Models\Leave;
 use Illuminate\Support\Carbon;
 
 /**
  * Kuota cuti tahunan: hak per jabatan, periode hak, hutang, terpakai, sisa.
- *
- * ponytail: rumus hak/periode masih terduplikasi di DashboardController & KaryawanController;
- * arahkan keduanya ke sini saat file itu disentuh lagi.
  */
 class AnnualLeaveService
 {
-    public function summary(Employee $employee): array
+    public function summary(Employee|Karyawans $employee): array
     {
         $joinDate = $employee->join_date ? Carbon::parse($employee->join_date) : null;
         $today = today();
@@ -44,18 +42,20 @@ class AnnualLeaveService
         $committed = $leaveStart ? $this->futureApprovedDays($employee->id, $leaveStart, $leaveEnd) : 0;
 
         return [
-            'entitlement' => $leaveStart ? $entitlement : 0,
+            // Kuota dihitung di muka: berlaku sejak join, bukan hanya setelah periode hak pertama.
+            'entitlement' => $entitlement,
             'debt' => $debt,
             'used' => $used,
             'committed' => $committed,
-            'remaining' => $leaveStart ? max(0, $entitlement - $debt - $used - $committed) : 0,
+            // Bisa negatif bila pemakaian melebihi hak; jangan di-clamp ke 0.
+            'remaining' => $entitlement - $debt - $used - $committed,
             'period_start' => $leaveStart?->toDateString(),
             'period_end' => $leaveEnd?->toDateString(),
             'first_entitlement_date' => $firstEntitlementDate?->toDateString(),
         ];
     }
 
-    private function entitlement(Employee $employee): int
+    private function entitlement(Employee|Karyawans $employee): int
     {
         $positionName = mb_strtoupper($employee->position->name ?? '');
 

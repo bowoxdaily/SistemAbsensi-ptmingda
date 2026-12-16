@@ -116,15 +116,25 @@
                                     </div>
                                 </div>
                                 <span>Sisa Cuti Tahunan</span>
-                                <h3 class="card-title text-nowrap mb-1">{{ max(0, $cutiTersedia - $cutiTerpakai) }} Hari</h3>
+                                <h3 class="card-title text-nowrap mb-1 {{ $cutiSisa < 0 ? 'text-danger' : '' }}">
+                                    {{ $cutiSisa }} Hari</h3>
                                 <small class="text-muted fw-semibold">Dari {{ $cutiTersedia }} hari</small>
-                                @if ($cutiTersedia == 0 && $cutiHutang > 0)
-                                    <small class="text-warning d-block fw-semibold">Belum berhak cuti - hutang cuti
-                                        {{ $cutiHutang }} hari, dipotong dari hak pertama</small>
+                                @if ($cutiHutang > 0)
+                                    <small class="text-warning d-block fw-semibold">
+                                        @if ($cutiPeriodStart)
+                                            Hutang cuti {{ $cutiHutang }} hari dipotong dari hak periode ini
+                                        @else
+                                            Dipakai di muka {{ $cutiHutang }} hari, dipotong dari hak pertama
+                                        @endif
+                                    </small>
+                                @endif
+                                @if ($cutiSisa < 0)
+                                    <small class="text-danger d-block fw-semibold">Melebihi hak cuti
+                                        {{ abs($cutiSisa) }} hari</small>
                                 @endif
                                 <div class="progress mt-2" style="height: 6px;">
                                     <div class="progress-bar bg-info"
-                                        style="width: {{ $cutiTersedia ? min(100, max(0, (($cutiTersedia - $cutiTerpakai) / $cutiTersedia) * 100)) : 0 }}%">
+                                        style="width: {{ $cutiTersedia ? min(100, max(0, ($cutiSisa / $cutiTersedia) * 100)) : 0 }}%">
                                     </div>
                                 </div>
                             </div>
@@ -547,7 +557,8 @@
                                 <small><i class='bx bx-info-circle'></i> <strong>Catatan Penting:</strong></small><br>
                                 <small>✓ Pengajuan akan diproses oleh admin</small><br>
                                 <small>✓ Anda akan menerima notifikasi setelah disetujui/ditolak</small><br>
-                                <small>✓ Sisa cuti tahunan Anda: <strong>{{ max(0, $cutiTersedia - $cutiTerpakai) }}
+                                <small>✓ Sisa cuti tahunan Anda: <strong
+                                        class="{{ $cutiSisa < 0 ? 'text-danger' : '' }}">{{ $cutiSisa }}
                                         hari</strong></small>
                             </div>
 

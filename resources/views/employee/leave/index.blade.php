@@ -76,9 +76,13 @@
                     <div class="card-body">
                         <div class="d-flex align-items-center justify-content-between">
                             <div>
-                                <span class="fw-semibold d-block mb-1">Cuti Terpakai</span>
-                                <h3 class="card-title mb-0">{{ $stats['total_days_approved'] }}</h3>
-                                <small class="text-muted">Hari (Tahun Ini)</small>
+                                <span class="fw-semibold d-block mb-1">Sisa Cuti Tahunan</span>
+                                <h3 class="card-title mb-0 {{ $annualLeave['remaining'] < 0 ? 'text-danger' : '' }}">
+                                    {{ $annualLeave['remaining'] }} Hari</h3>
+                                <small class="text-muted">
+                                    Dari {{ $annualLeave['entitlement'] }} hari &middot; terpakai
+                                    {{ $annualLeave['debt'] + $annualLeave['used'] + $annualLeave['committed'] }} hari
+                                </small>
                             </div>
                             <div class="avatar flex-shrink-0">
                                 <span class="avatar-initial rounded bg-label-info">

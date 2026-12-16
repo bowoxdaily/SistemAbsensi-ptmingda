@@ -18,9 +18,10 @@ use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 class McuExport implements FromCollection, WithHeadings, WithMapping, WithStyles, WithColumnWidths, WithColumnFormatting, WithEvents
 {
     public const STATUS_LABEL = [
-        'fit' => 'Fit',
-        'fit_with_note' => 'Fit dengan Catatan',
-        'unfit' => 'Tidak Fit',
+        'fit' => 'Fit To Work',
+        'fit_with_note' => 'Fit With Note',
+        'fit_with_note_khusus' => 'Fit With Note Khusus',
+        'temporary_unfit' => 'Temporary Unfit',
     ];
 
     public const EMPLOYEE_STATUS_LABEL = [

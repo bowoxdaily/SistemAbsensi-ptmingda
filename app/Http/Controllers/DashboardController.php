@@ -7,6 +7,7 @@ use App\Models\Employee;
 use App\Models\Attendance;
 use App\Models\Leave;
 use App\Models\AttendanceEditRequest;
+use App\Services\AnnualLeaveService;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
@@ -190,39 +191,9 @@ class DashboardController extends Controller
             ]);
         }
 
-        $today = Carbon::today();
         $thisMonth = Carbon::now()->month;
         $thisYear = Carbon::now()->year;
-        $joinDate = $employee->join_date ? Carbon::parse($employee->join_date) : null;
-        $positionName = mb_strtoupper($employee->position()->value('name') ?? '');
-        $cutiTersedia = str_contains($positionName, 'ASS MEN') || str_contains($positionName, 'ASSISTANT MANAGER')
-            ? 16
-            : (str_contains($positionName, 'KABAG') ? 14 : (str_contains($positionName, 'MANAGER') ? 18 : 12));
-        $firstEntitlementDate = $joinDate?->copy()->addYear();
-        $leaveStart = null;
-        if ($firstEntitlementDate && $firstEntitlementDate->lte($today)) {
-            $leaveStart = $firstEntitlementDate->copy()->addYears($firstEntitlementDate->diffInYears($today));
-            if ($leaveStart->gt($today)) {
-                $leaveStart->subYear();
-            }
-        }
-        $leaveEnd = $leaveStart?->copy()->addYear()->subDay();
-        // Sama seperti detail karyawan: hutang cuti dihitung walau hak cuti belum aktif.
-        $isDebtPeriod = !$leaveStart || $leaveStart->equalTo($firstEntitlementDate);
-        $cutiHutang = $joinDate && $firstEntitlementDate && $isDebtPeriod
-            ? Attendance::where('employee_id', $employee->id)
-                ->where('status', 'cuti_tahunan')
-                ->whereBetween('attendance_date', [$joinDate->toDateString(), $firstEntitlementDate->copy()->subDay()->toDateString()])
-                ->distinct('attendance_date')
-                ->count('attendance_date')
-            : 0;
-        $cutiTerpakai = $leaveStart
-            ? Attendance::where('employee_id', $employee->id)
-                ->where('status', 'cuti_tahunan')
-                ->whereBetween('attendance_date', [$leaveStart->toDateString(), $leaveEnd->toDateString()])
-                ->distinct('attendance_date')
-                ->count('attendance_date')
-            : 0;
+        $annualLeave = app(AnnualLeaveService::class)->summary($employee);
 
         $data = [
             'employee' => $employee,
@@ -248,9 +219,10 @@ class DashboardController extends Controller
                 ->orderBy('attendance_date', 'desc')
                 ->take(10)
                 ->get(),
-            'cutiTersedia' => $leaveStart ? $cutiTersedia : 0,
-            'cutiHutang' => $cutiHutang,
-            'cutiTerpakai' => $cutiTerpakai + $cutiHutang,
+            'cutiTersedia' => $annualLeave['entitlement'],
+            'cutiHutang' => $annualLeave['debt'],
+            'cutiSisa' => $annualLeave['remaining'],
+            'cutiPeriodStart' => $annualLeave['period_start'],
             'cutiPending' => Leave::where('employee_id', $employee->id)
                 ->where('status', 'pending')
                 ->latest()

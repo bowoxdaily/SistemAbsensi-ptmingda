@@ -2832,9 +2832,10 @@
                     $('#detailBajuQty').text(dapatBaju ? (k.baju_qty ?? '-') : '-');
 
                     const mcuStatusLabels = {
-                        fit: ['Fit', 'success'],
-                        fit_with_note: ['Fit dengan Catatan', 'warning'],
-                        unfit: ['Tidak Fit', 'danger']
+                        fit: ['Fit To Work', 'success'],
+                        fit_with_note: ['Fit With Note', 'warning'],
+                        fit_with_note_khusus: ['Fit With Note Khusus', 'info'],
+                        temporary_unfit: ['Temporary Unfit', 'danger']
                     };
                     const escapeText = (value) => $('<div>').text(value ?? '').html();
                     const mcuDetail = Array.isArray(k.mcu) ? k.mcu : [];
@@ -2854,7 +2855,7 @@
                         : '-');
 
                     const annualLeave = k.annual_leave || {};
-                    $('#detailAnnualLeaveEntitlement').text(annualLeave.period_start ? `${annualLeave.entitlement} hari` : 'Belum tersedia');
+                    $('#detailAnnualLeaveEntitlement').text(`${annualLeave.entitlement ?? 0} hari`);
                     $('#detailAnnualLeaveDebt').text(`${annualLeave.debt ?? 0} hari`);
                     const formatLeaveDates = (dates) => dates?.length
                         ? dates.map(formatDateToDisplay).join(', ')
@@ -2868,7 +2869,10 @@
                         : (k.join_date ? `Hak mulai ${formatDateToDisplay(annualLeave.first_entitlement_date)}` : 'Tanggal bergabung belum tersedia'));
                     $('#detailAnnualLeaveUsed').text(`${annualLeave.used ?? 0} hari`);
                     $('#detailAnnualLeaveUsedDates').text(formatLeaveDates(annualLeave.used_dates));
-                    $('#detailAnnualLeaveRemaining').text(`${annualLeave.remaining ?? 0} hari`);
+                    const annualLeaveRemaining = Number(annualLeave.remaining ?? 0);
+                    $('#detailAnnualLeaveRemaining').html(annualLeaveRemaining < 0
+                        ? `<span class="text-danger fw-semibold">${annualLeaveRemaining} hari (hutang)</span>`
+                        : `${annualLeaveRemaining} hari`);
 
                     // Rekap Absensi
                     const attendanceSummary = k.attendance_summary || {};

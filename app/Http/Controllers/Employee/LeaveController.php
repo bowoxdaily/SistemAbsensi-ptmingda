@@ -37,6 +37,8 @@ class LeaveController extends Controller
             ->orderBy('created_at', 'desc')
             ->paginate(15);
 
+        $annualLeave = app(AnnualLeaveService::class)->summary($employee);
+
         // Statistics
         $stats = [
             'pending' => Leave::where('employee_id', $employee->id)
@@ -54,7 +56,7 @@ class LeaveController extends Controller
                 ->sum('total_days'),
         ];
 
-        return view('employee.leave.index', compact('leaves', 'stats', 'employee'));
+        return view('employee.leave.index', compact('leaves', 'stats', 'employee', 'annualLeave'));
     }
 
     /**
@@ -104,7 +106,8 @@ class LeaveController extends Controller
             $quota = app(AnnualLeaveService::class)->summary($employee);
             $requested = Leave::weekdayCount($startDate, $endDate);
 
-            if ($quota['period_start'] && $requested > $quota['remaining']) {
+            // Kuota dihitung di muka; sisa sudah memperhitungkan hutang dan pemakaian.
+            if ($requested > $quota['remaining']) {
                 throw ValidationException::withMessages([
                     'leave_type' => "Sisa cuti tahunan tidak cukup: diminta {$requested} hari kerja, sisa {$quota['remaining']} hari.",
                 ]);

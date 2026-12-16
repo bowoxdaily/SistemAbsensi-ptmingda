@@ -29,7 +29,9 @@ use App\Imports\McuImport;
 use App\Exports\KaryawanDataKosongExport;
 use App\Models\Attendance;
 use Maatwebsite\Excel\Facades\Excel;
+use Illuminate\Support\Carbon;
 
+use App\Services\AnnualLeaveService;
 use App\Services\IndonesianGeographicHelper;
 
 class KaryawanController extends Controller
@@ -278,58 +280,37 @@ class KaryawanController extends Controller
             'izin' => (int) ($attendanceSummary['izin'] ?? 0),
         ];
 
-        $joinDate = $karyawan->join_date ? \Illuminate\Support\Carbon::parse($karyawan->join_date) : null;
-        $today = today();
-        $positionName = mb_strtoupper($karyawan->position->name ?? '');
-        $annualLeaveEntitlement = str_contains($positionName, 'ASS MEN') || str_contains($positionName, 'ASSISTANT MANAGER')
-            ? 16
-            : (str_contains($positionName, 'KABAG') ? 14 : (str_contains($positionName, 'MANAGER') ? 18 : 12));
-        $firstEntitlementDate = $joinDate?->copy()->addYear();
-        $leaveStart = null;
-        if ($firstEntitlementDate && $firstEntitlementDate->lte($today)) {
-            $leaveStart = $firstEntitlementDate->copy()->addYears($firstEntitlementDate->diffInYears($today));
-            if ($leaveStart->gt($today)) {
-                $leaveStart->subYear();
-            }
-        }
-        $leaveEnd = $leaveStart?->copy()->addYear()->subDay();
+        $annualLeave = app(AnnualLeaveService::class)->summary($karyawan);
+        $joinDate = $karyawan->join_date ? Carbon::parse($karyawan->join_date) : null;
+        $firstEntitlementDate = $annualLeave['first_entitlement_date']
+            ? Carbon::parse($annualLeave['first_entitlement_date'])
+            : null;
+        $leaveStart = $annualLeave['period_start'] ? Carbon::parse($annualLeave['period_start']) : null;
+        $leaveEnd = $annualLeave['period_end'] ? Carbon::parse($annualLeave['period_end']) : null;
+
         // Hutang cuti = cuti tahunan yang diambil sebelum hak cuti aktif (sebelum 1 tahun masa kerja).
-        // Sebelum hak aktif ($leaveStart null) hutang tetap dihitung; berhenti setelah periode hak pertama selesai.
-        $isDebtPeriod = !$leaveStart || $leaveStart->equalTo($firstEntitlementDate);
-        $annualLeaveDebtDates = $joinDate && $firstEntitlementDate && $isDebtPeriod
+        $annualLeave['debt_dates'] = $joinDate && $firstEntitlementDate && $annualLeave['debt'] > 0
             ? Attendance::query()
                 ->where('employee_id', $karyawan->id)
                 ->where('status', 'cuti_tahunan')
                 ->whereBetween('attendance_date', [$joinDate->toDateString(), $firstEntitlementDate->copy()->subDay()->toDateString()])
                 ->orderBy('attendance_date')
                 ->pluck('attendance_date')
-                ->map(fn ($date) => \Illuminate\Support\Carbon::parse($date)->toDateString())
+                ->map(fn ($date) => Carbon::parse($date)->toDateString())
                 ->all()
             : [];
-        $annualLeaveUsedDates = $leaveStart
+        $annualLeave['used_dates'] = $leaveStart && $leaveEnd && $annualLeave['used'] > 0
             ? Attendance::query()
                 ->where('employee_id', $karyawan->id)
                 ->where('status', 'cuti_tahunan')
                 ->whereBetween('attendance_date', [$leaveStart->toDateString(), $leaveEnd->toDateString()])
                 ->orderBy('attendance_date')
                 ->pluck('attendance_date')
-                ->map(fn ($date) => \Illuminate\Support\Carbon::parse($date)->toDateString())
+                ->map(fn ($date) => Carbon::parse($date)->toDateString())
                 ->all()
             : [];
-        $annualLeaveDebt = count($annualLeaveDebtDates);
-        $annualLeaveUsed = count($annualLeaveUsedDates);
 
-        $data['annual_leave'] = [
-            'entitlement' => $leaveStart ? $annualLeaveEntitlement : 0,
-            'debt' => $annualLeaveDebt,
-            'debt_dates' => $annualLeaveDebtDates,
-            'used' => $annualLeaveUsed,
-            'used_dates' => $annualLeaveUsedDates,
-            'remaining' => $leaveStart ? max(0, $annualLeaveEntitlement - $annualLeaveDebt - $annualLeaveUsed) : 0,
-            'first_entitlement_date' => $firstEntitlementDate?->toDateString(),
-            'period_start' => $leaveStart?->toDateString(),
-            'period_end' => $leaveEnd?->toDateString(),
-        ];
+        $data['annual_leave'] = $annualLeave;
 
         return response()->json([
             'success' => true,
@@ -1415,7 +1396,7 @@ class KaryawanController extends Controller
         $validator = Validator::make($request->all(), [
             'mcu' => 'nullable|array|max:5',
             'mcu.*.tanggal' => 'nullable|date',
-            'mcu.*.status' => 'nullable|in:fit,fit_with_note,unfit',
+            'mcu.*.status' => 'nullable|in:fit,fit_with_note,fit_with_note_khusus,temporary_unfit',
             'mcu.*.klinik' => 'nullable|string|max:100',
         ], [
             'mcu.max' => 'Riwayat MCU maksimal 5 baris',

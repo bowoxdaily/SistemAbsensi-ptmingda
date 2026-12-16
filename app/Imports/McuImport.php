@@ -140,9 +140,14 @@ class McuImport implements ToCollection, WithHeadingRow
 
         $aliases = [
             'fit' => 'fit',
-            'fit dengan catatan' => 'fit_with_note',
+            'fit to work' => 'fit',
             'fit with note' => 'fit_with_note',
-            'tidak fit' => 'unfit',
+            'fit dengan catatan' => 'fit_with_note',
+            'fit with note khusus' => 'fit_with_note_khusus',
+            'fit dengan catatan khusus' => 'fit_with_note_khusus',
+            'temporary unfit' => 'temporary_unfit',
+            'tidak fit' => 'temporary_unfit',
+            'unfit' => 'temporary_unfit',
         ];
 
         return $aliases[$normalized] ?? null;

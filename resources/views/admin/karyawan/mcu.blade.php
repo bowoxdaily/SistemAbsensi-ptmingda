@@ -8,9 +8,10 @@
 
 @push('styles')
 <style>
-    .mcu-badge-fit   { background-color: #d1e7dd; color: #0f5132; }
-    .mcu-badge-note  { background-color: #fff3cd; color: #664d03; }
-    .mcu-badge-unfit { background-color: #f8d7da; color: #842029; }
+    .mcu-badge-fit    { background-color: #d1e7dd; color: #0f5132; }
+    .mcu-badge-note   { background-color: #fff3cd; color: #664d03; }
+    .mcu-badge-khusus { background-color: #cfe2ff; color: #084298; }
+    .mcu-badge-temp   { background-color: #ffe5d0; color: #7c3a00; }
 </style>
 @endpush
 
@@ -132,9 +133,10 @@
                                     <select class="form-select form-select-sm"
                                         name="mcu[{{ $i }}][status]" aria-label="Status MCU {{ $i }}">
                                         <option value="">Status MCU</option>
-                                        <option value="fit">Fit</option>
-                                        <option value="fit_with_note">Fit dengan Catatan</option>
-                                        <option value="unfit">Tidak Fit</option>
+                                        <option value="fit">Fit To Work</option>
+                                        <option value="fit_with_note">Fit With Note</option>
+                                        <option value="fit_with_note_khusus">Fit With Note Khusus</option>
+                                        <option value="temporary_unfit">Temporary Unfit</option>
                                     </select>
                                 </div>
                                 <div class="col-12 col-sm-4">
@@ -197,9 +199,10 @@
 <script>
 const canEdit = @json($canEdit);
 const statusLabels = {
-    fit: 'Fit',
-    fit_with_note: 'Fit dengan Catatan',
-    unfit: 'Tidak Fit'
+    fit: 'Fit To Work',
+    fit_with_note: 'Fit With Note',
+    fit_with_note_khusus: 'Fit With Note Khusus',
+    temporary_unfit: 'Temporary Unfit'
 };
 let currentPage = 1;
 let rowsById = {};
@@ -234,7 +237,12 @@ function lastMcu(row) {
 
 function statusBadge(status) {
     if (!status) return '<span class="text-muted">-</span>';
-    const cls = status === 'fit' ? 'mcu-badge-fit' : (status === 'fit_with_note' ? 'mcu-badge-note' : 'mcu-badge-unfit');
+    const cls = {
+        fit: 'mcu-badge-fit',
+        fit_with_note: 'mcu-badge-note',
+        fit_with_note_khusus: 'mcu-badge-khusus',
+        temporary_unfit: 'mcu-badge-temp'
+    }[status] || 'mcu-badge-temp';
     return `<span class="badge ${cls}">${esc(statusLabels[status] || status)}</span>`;
 }
 
