@@ -5,6 +5,8 @@
     @php
         $isViewer  = Auth::user()->role === 'viewer';
         $isManager = Auth::user()->role === 'manager';
+        // Status yang boleh menampilkan jam & foto check-in/out (alpha/izin/sakit/cuti dll tidak).
+        $photoStatuses = ['hadir', 'terlambat', 'lembur'];
     @endphp
     <div class="container-xxl flex-grow-1 container-p-y">
         <!-- Header -->
@@ -278,7 +280,7 @@
                                     <td>{{ \Carbon\Carbon::parse($attendance->attendance_date)->locale('id')->translatedFormat('l, d F Y') }}
                                     </td>
                                     <td>
-                                        @if ($attendance->status !== 'alpha' && $attendance->check_in)
+                                        @if (in_array($attendance->status, $photoStatuses, true) && $attendance->check_in)
                                             <span
                                                 class="badge bg-label-success">{{ \Carbon\Carbon::parse($attendance->check_in)->format('H:i') }}</span>
                                         @else
@@ -286,7 +288,7 @@
                                         @endif
                                     </td>
                                     <td>
-                                        @if ($attendance->status !== 'alpha' && $attendance->photo_in)
+                                        @if (in_array($attendance->status, $photoStatuses, true) && $attendance->photo_in)
                                             @php
                                                 $photoInUrl = (str_starts_with($attendance->photo_in, 'http://') || str_starts_with($attendance->photo_in, 'https://')) 
                                                     ? $attendance->photo_in 
@@ -303,7 +305,7 @@
                                         @endif
                                     </td>
                                     <td>
-                                        @if ($attendance->status !== 'alpha' && $attendance->check_out)
+                                        @if (in_array($attendance->status, $photoStatuses, true) && $attendance->check_out)
                                             <span
                                                 class="badge bg-label-warning">{{ \Carbon\Carbon::parse($attendance->check_out)->format('H:i') }}</span>
                                         @else
@@ -311,7 +313,7 @@
                                         @endif
                                     </td>
                                     <td>
-                                        @if ($attendance->status !== 'alpha' && $attendance->photo_out)
+                                        @if (in_array($attendance->status, $photoStatuses, true) && $attendance->photo_out)
                                             @php
                                                 $photoOutUrl = (str_starts_with($attendance->photo_out, 'http://') || str_starts_with($attendance->photo_out, 'https://')) 
                                                     ? $attendance->photo_out 
@@ -544,14 +546,14 @@
                                     <div class="col-6">
                                         <div class="border rounded p-2 text-center">
                                             <small class="text-muted d-block">Check In</small>
-                                            @if ($attendance->status !== 'alpha' && $attendance->check_in)
+                                            @if (in_array($attendance->status, $photoStatuses, true) && $attendance->check_in)
                                                 <strong
                                                     class="text-success">{{ \Carbon\Carbon::parse($attendance->check_in)->format('H:i') }}</strong>
                                             @else
                                                 <strong class="text-muted">-</strong>
                                             @endif
                                             <div class="mt-2">
-                                                @if ($attendance->status !== 'alpha' && $attendance->photo_in)
+                                                @if (in_array($attendance->status, $photoStatuses, true) && $attendance->photo_in)
                                                     @php
                                                         $photoInUrl = (str_starts_with($attendance->photo_in, 'http://') || str_starts_with($attendance->photo_in, 'https://')) 
                                                             ? $attendance->photo_in 
@@ -572,14 +574,14 @@
                                     <div class="col-6">
                                         <div class="border rounded p-2 text-center">
                                             <small class="text-muted d-block">Check Out</small>
-                                            @if ($attendance->status !== 'alpha' && $attendance->check_out)
+                                            @if (in_array($attendance->status, $photoStatuses, true) && $attendance->check_out)
                                                 <strong
                                                     class="text-warning">{{ \Carbon\Carbon::parse($attendance->check_out)->format('H:i') }}</strong>
                                             @else
                                                 <strong class="text-muted">-</strong>
                                             @endif
                                             <div class="mt-2">
-                                                @if ($attendance->status !== 'alpha' && $attendance->photo_out)
+                                                @if (in_array($attendance->status, $photoStatuses, true) && $attendance->photo_out)
                                                     @php
                                                         $photoOutUrl = (str_starts_with($attendance->photo_out, 'http://') || str_starts_with($attendance->photo_out, 'https://')) 
                                                             ? $attendance->photo_out 
@@ -1084,7 +1086,7 @@
                                         </tr>
                                         <tr>
                                             <th>Check In</th>
-                                            <td><span class="badge bg-label-success">${data.status === 'alpha' ? '-' : (data.check_in || '-')}</span></td>
+                                            <td><span class="badge bg-label-success">${data.check_in || '-'}</span></td>
                                         </tr>
                                         <tr>
                                             <th>Check Out</th>
@@ -1127,7 +1129,7 @@
                             <div class="row">
                                 <div class="col-md-6">
                                     <h6 class="mb-3">Foto Check In</h6>
-                                    ${data.status !== 'alpha' && data.photo_in ? (() => {
+                                    ${['hadir','terlambat','lembur'].includes(data.status) && data.photo_in ? (() => {
                                         const photoIn = String(data.photo_in);
                                         const isExternal = photoIn.startsWith('http://') || photoIn.startsWith('https://');
                                         const photoUrl = isExternal ? photoIn : STORAGE_BASE_URL + photoIn;
@@ -1147,7 +1149,7 @@
                                                     <small><a href="${photoUrl}" target="_blank">Buka di tab baru</a></small>
                                                 </div>
                                                 <p class="text-muted mt-2 mb-0">
-                                                    <small><i class='bx bx-time-five'></i> ${data.status === 'alpha' ? '-' : (data.check_in || '-')}</small>
+                                                    <small><i class='bx bx-time-five'></i> ${data.check_in || '-'}</small>
                                                 </p>
                                             </div>
                                         `;
@@ -1160,7 +1162,7 @@
                                 </div>
                                 <div class="col-md-6">
                                     <h6 class="mb-3">Foto Check Out</h6>
-                                    ${data.status !== 'alpha' && data.photo_out ? (() => {
+                                    ${['hadir','terlambat','lembur'].includes(data.status) && data.photo_out ? (() => {
                                         const photoOut = String(data.photo_out);
                                         const isExternal = photoOut.startsWith('http://') || photoOut.startsWith('https://');
                                         const photoUrl = isExternal ? photoOut : STORAGE_BASE_URL + photoOut;

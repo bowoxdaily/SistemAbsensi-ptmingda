@@ -9,6 +9,8 @@ use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 
 class AttendanceEditRequestController extends Controller
@@ -357,6 +359,21 @@ class AttendanceEditRequestController extends Controller
             if ($attendance->isDirty('check_out')) {
                 $attendance->overtime_minutes = 0;
             }
+
+            // Status non-kehadiran: buang jam, lokasi, dan foto check-in/out yang tertinggal.
+            if (!in_array($newStatus, ['hadir', 'terlambat', 'lembur'], true)) {
+                foreach (['photo_in', 'photo_out'] as $column) {
+                    $path = $attendance->{$column};
+                    if ($path && !str_starts_with($path, 'http://') && !str_starts_with($path, 'https://')) {
+                        try { Storage::disk()->delete($path); } catch (\Throwable $e) { Log::warning('Gagal hapus foto absensi: ' . $e->getMessage()); }
+                    }
+                    $attendance->{$column} = null;
+                }
+                $attendance->location_in  = null;
+                $attendance->location_out = null;
+                $attendance->late_minutes = 0;
+            }
+
             $attendance->save();
 
             $editRequest->update([

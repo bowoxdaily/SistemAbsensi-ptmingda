@@ -706,7 +706,7 @@
                                 </div>
 
                                 <div class="row mt-3">
-                                    ${data.status !== 'alpha' && data.photo_in ? (() => {
+                                    ${['hadir','terlambat','lembur'].includes(data.status) && data.photo_in ? (() => {
                                         const photoIn = String(data.photo_in);
                                         const isExternal = photoIn.startsWith('http://') || photoIn.startsWith('https://');
                                         const photoUrl = isExternal ? photoIn : STORAGE_BASE_URL + photoIn;
@@ -727,7 +727,7 @@
                                                 </div>
                                             `;
                                     })() : ''}
-                                    ${data.status !== 'alpha' && data.photo_out ? (() => {
+                                    ${['hadir','terlambat','lembur'].includes(data.status) && data.photo_out ? (() => {
                                         const photoOut = String(data.photo_out);
                                         const isExternal = photoOut.startsWith('http://') || photoOut.startsWith('https://');
                                         const photoUrl = isExternal ? photoOut : STORAGE_BASE_URL + photoOut;

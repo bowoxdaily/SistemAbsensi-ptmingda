@@ -9,6 +9,7 @@ use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 
 class AttendanceClarificationController extends Controller
@@ -150,6 +151,24 @@ class AttendanceClarificationController extends Controller
         $attendance->late_minutes = $lateMinutes;
         if ($newCheckIn)  { $attendance->check_in  = $newCheckIn  . ':00'; }
         if ($newCheckOut) { $attendance->check_out = $newCheckOut . ':00'; $attendance->overtime_minutes = 0; }
+
+        // Status non-kehadiran: buang jam, lokasi, dan foto check-in/out yang tertinggal.
+        // Sejajar aturan AttendanceController::update() yang juga menolkan check_in/check_out.
+        if (!in_array($newStatus, ['hadir', 'terlambat', 'lembur'], true)) {
+            foreach (['photo_in', 'photo_out'] as $column) {
+                $path = $attendance->{$column};
+                if ($path && !str_starts_with($path, 'http://') && !str_starts_with($path, 'https://')) {
+                    try { Storage::disk()->delete($path); } catch (\Throwable $e) { Log::warning('Gagal hapus foto absensi: ' . $e->getMessage()); }
+                }
+                $attendance->{$column} = null;
+            }
+            $attendance->check_in     = null;
+            $attendance->check_out    = null;
+            $attendance->location_in  = null;
+            $attendance->location_out = null;
+            $attendance->late_minutes = 0;
+        }
+
         $attendance->save();
 
         $clarification->update([

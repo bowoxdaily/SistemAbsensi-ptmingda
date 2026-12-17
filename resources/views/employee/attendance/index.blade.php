@@ -419,7 +419,8 @@
                         document.getElementById('checkOutTime').textContent = att.check_out || '-';
 
                         // Hide Fingerspot photos for alpha records.
-                        const showAttendancePhotos = att.status !== 'alpha';
+                        // Foto hanya valid untuk status kehadiran (izin/sakit/cuti/alpha tidak menampilkan check-in)
+                        const showAttendancePhotos = ['hadir','terlambat','lembur'].includes(att.status);
                         if (showAttendancePhotos && (att.photo_in || att.photo_out)) {
                             document.getElementById('photoPreviewContainer').style.display = 'flex';
 
