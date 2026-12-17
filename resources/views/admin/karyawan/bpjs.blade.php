@@ -299,11 +299,18 @@ function formatDateTime(v) {
 
 async function apiFetch(url, opts = {}) {
     const res = await fetch(url, {
-        headers: { 'Accept': 'application/json', 'Content-Type': 'application/json' },
+        headers: {
+            'Accept': 'application/json',
+            'Content-Type': 'application/json',
+            'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content') || ''
+        },
         ...opts
     });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.message || 'Gagal memproses permintaan');
+    if (!res.ok) {
+        const first = Object.values(data.errors || {})[0];
+        throw new Error(Array.isArray(first) ? first[0] : (first || data.message || 'Gagal memproses permintaan'));
+    }
     return data;
 }
 

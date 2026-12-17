@@ -1047,7 +1047,7 @@ class AttendanceController extends Controller
             }
 
             // Validate check_in for specific statuses
-            $statusesRequiringCheckIn = ['hadir', 'terlambat'];
+            $statusesRequiringCheckIn = ['hadir', 'terlambat', 'lembur'];
             if (in_array($request->status, $statusesRequiringCheckIn) && !$request->check_in) {
                 return response()->json([
                     'success' => false,
@@ -1086,10 +1086,14 @@ class AttendanceController extends Controller
             }
 
             // Update attendance data (overtime dihitung via batch cron, bukan real-time)
-            $keepsAttendanceTimes = in_array($request->status, ['hadir', 'terlambat'], true);
+            $keepsAttendanceTimes = in_array($request->status, ['hadir', 'terlambat', 'lembur'], true);
             $attendance->attendance_date = $request->attendance_date;
-            $attendance->check_in = $keepsAttendanceTimes ? $request->check_in : null;
-            $attendance->check_out = $keepsAttendanceTimes ? $request->check_out : null;
+            // Status non-kehadiran: jam di DB dibiarkan (hanya disembunyikan di form) supaya
+            // kembali ke hadir/terlambat/lembur tidak perlu isi ulang jam.
+            if ($keepsAttendanceTimes) {
+                $attendance->check_in = $request->check_in;
+                $attendance->check_out = $request->check_out;
+            }
             $attendance->status = $request->status;
             $attendance->late_minutes = $lateMinutes;
             $attendance->notes = $request->notes;

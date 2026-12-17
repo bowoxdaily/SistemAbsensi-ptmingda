@@ -1275,8 +1275,8 @@
                 const checkInInput = $('#edit_check_in');
                 const checkInRequired = $('#edit_check_in_required');
                 
-                // Jam absensi hanya berlaku untuk hadir dan terlambat.
-                const statusesWithCheckIn = ['hadir', 'terlambat'];
+                // Jam absensi hanya berlaku untuk hadir, terlambat, dan lembur.
+                const statusesWithCheckIn = ['hadir', 'terlambat', 'lembur'];
                 
                 $('#edit_late_minutes_section').toggle(status === 'terlambat');
                 if (statusesWithCheckIn.includes(status)) {
@@ -1287,7 +1287,6 @@
                     timeSection.hide();
                     checkInInput.prop('required', false);
                     checkInRequired.hide();
-                    $('#edit_check_in, #edit_check_out').val('');
                     $('#edit_late_minutes').val(0);
                 }
             }
@@ -1322,7 +1321,7 @@
                 const checkIn = $('#edit_check_in').val();
                 
                 // Validate check-in for specific statuses
-                const statusesRequiringCheckIn = ['hadir', 'terlambat'];
+                const statusesRequiringCheckIn = ['hadir', 'terlambat', 'lembur'];
                 if (statusesRequiringCheckIn.includes(status) && !checkIn) {
                     Swal.fire({
                         icon: 'warning',
@@ -1333,7 +1332,7 @@
                     return;
                 }
                 
-                const keepsAttendanceTimes = ['hadir', 'terlambat'].includes(status);
+                const keepsAttendanceTimes = ['hadir', 'terlambat', 'lembur'].includes(status);
                 const formData = {
                     attendance_date: $('#edit_attendance_date').val(),
                     check_in: keepsAttendanceTimes ? (checkIn || null) : null,
@@ -1441,7 +1440,7 @@
             });
 
             function updateReqTimeFields(status) {
-                const hasTime = ['hadir', 'terlambat'];
+                const hasTime = ['hadir', 'terlambat', 'lembur'];
                 $('#req_late_minutes_section').toggle(status === 'terlambat');
                 if (hasTime.includes(status)) {
                     $('#req_time_section').show();

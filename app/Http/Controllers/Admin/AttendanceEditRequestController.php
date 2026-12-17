@@ -308,9 +308,9 @@ class AttendanceEditRequestController extends Controller
             ? substr($editRequest->new_check_out, 0, 5)
             : null;
         $newStatus   = $editRequest->new_status;
-        if (!in_array($newStatus, ['hadir', 'terlambat'], true)) {
-            $newCheckIn = null;
-            $newCheckOut = null;
+        if (!in_array($newStatus, ['hadir', 'terlambat', 'lembur'], true)) {
+            $newCheckIn = $attendance->check_in;
+            $newCheckOut = $attendance->check_out;
         }
 
         // A pending request may predate schedule changes, so revalidate before applying it.
