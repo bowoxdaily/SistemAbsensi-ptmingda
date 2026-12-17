@@ -36,7 +36,15 @@
             <h4 class="fw-bold mb-1">Data BPJS</h4>
             <p class="text-muted mb-0 d-none d-md-block">Pendataan BPJS Kesehatan, BPJS Ketenagakerjaan &amp; faskes tingkat 1</p>
         </div>
-        <div class="d-flex gap-2">
+        <div class="d-flex gap-2 flex-wrap">
+            @if ($canEdit)
+                <button type="button" class="btn btn-outline-primary btn-sm" onclick="openImportBpjs()">
+                    <i class='bx bx-upload me-1'></i> Import
+                </button>
+            @endif
+            <button type="button" class="btn btn-outline-success btn-sm" onclick="exportBpjs()">
+                <i class='bx bx-download me-1'></i> Export
+            </button>
             <a href="{{ route('admin.karyawan.index') }}" class="btn btn-outline-secondary btn-sm">
                 <i class='bx bx-arrow-back me-1'></i> Data Karyawan
             </a>
@@ -75,6 +83,9 @@
                     <div class="stat-number" id="sumNaker">0</div>
                     <div class="stat-label text-muted">Tanpa BPJS Naker</div>
                 </div>
+            </div>
+        </div>
+    </div>
 
     <!-- Filter Card -->
     <div class="card mb-3">
@@ -167,6 +178,38 @@
             <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
                 <div class="text-muted small" id="paginationInfo"></div>
                 <div id="paginationLinks"></div>
+            </div>
+        </div>
+    </div>
+
+    {{-- Modal import BPJS --}}
+    <div class="modal fade" id="bpjsImportModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Import Data BPJS</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="text-muted small">
+                        Gunakan file hasil <strong>Export</strong> sebagai template. Kolom yang dibaca:
+                        <code>Kode Karyawan</code>, <code>BPJS Kesehatan</code>,
+                        <code>BPJS Ketenagakerjaan</code>, <code>Faskes 1</code>.
+                        Kolom yang dikosongkan tidak mengubah data lama.
+                    </p>
+                    <input type="file" class="form-control" id="bpjsImportFile" accept=".xlsx,.xls">
+                    <div class="alert alert-danger mt-3 mb-0 d-none" id="bpjsImportErrors"></div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Batal</button>
+                    <button type="button" class="btn btn-primary btn-sm" id="bpjsImportSubmit" onclick="submitImportBpjs()">
+                        <span class="spinner-border spinner-border-sm me-1 d-none" id="bpjsImportSpinner"></span>
+                        Import
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
 
     {{-- Modal edit BPJS --}}
     <div class="modal fade" id="bpjsModal" tabindex="-1" aria-hidden="true">
@@ -470,6 +513,71 @@ async function submitBpjs() {
     }
 }
 
+function exportBpjs() {
+    const params = new URLSearchParams({
+        search: $('#searchInput').val().trim(),
+        department_id: $('#filterDept').val(),
+        incomplete: $('#filterStatus').val() === 'incomplete' ? 1 : 0
+    });
+    window.location.href = '{{ route("admin.karyawan.bpjs.export") }}?' + params.toString();
+}
+
+function openImportBpjs() {
+    $('#bpjsImportFile').val('');
+    $('#bpjsImportErrors').addClass('d-none').empty();
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('bpjsImportModal')).show();
+}
+
+async function submitImportBpjs() {
+    const file = $('#bpjsImportFile')[0]?.files?.[0];
+    if (!file) {
+        showToast('Pilih file Excel terlebih dahulu', 'danger');
+        return;
+    }
+
+    const fd = new FormData();
+    fd.append('file', file);
+
+    $('#bpjsImportSpinner').removeClass('d-none');
+    $('#bpjsImportSubmit').prop('disabled', true);
+    $('#bpjsImportErrors').addClass('d-none').empty();
+
+    try {
+        const res = await fetch('{{ route("admin.karyawan.bpjs.import") }}', {
+            method: 'POST',
+            headers: {
+                'Accept': 'application/json',
+                'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content') || ''
+            },
+            body: fd
+        });
+        const data = await res.json().catch(() => ({}));
+
+        if (!res.ok || !data.success) {
+            const errors = data.errors || {};
+            const list = Array.isArray(errors) ? errors : Object.values(errors).flat();
+            let html = `<div class="fw-semibold mb-1">${esc(data.message || 'Import gagal')}</div>`;
+            if (list.length) {
+                html += `<ul class="mb-0 ps-3">${list.map(e => `<li>${esc(e)}</li>`).join('')}</ul>`;
+            }
+            $('#bpjsImportErrors').removeClass('d-none').html(html);
+            if (data.updated) {
+                loadData(currentPage);
+            }
+            return;
+        }
+
+        bootstrap.Modal.getInstance(document.getElementById('bpjsImportModal')).hide();
+        showToast(data.message || 'Import berhasil');
+        loadData(currentPage);
+    } catch (err) {
+        showToast(err.message || 'Gagal mengimport data BPJS', 'danger');
+    } finally {
+        $('#bpjsImportSpinner').addClass('d-none');
+        $('#bpjsImportSubmit').prop('disabled', false);
+    }
+}
+
 function showToast(msg, type = 'success') {
     const el = $(`<div class="position-fixed bottom-0 end-0 p-3" style="z-index:1090">
         <div class="alert alert-${type} shadow mb-0 py-2 px-3">${esc(msg)}</div>
@@ -487,11 +595,3 @@ $(function() {
 });
 </script>
 @endpush
-
-            </div>
-        </div>
-    </div>
-
-            </div>
-        </div>
-    </div>

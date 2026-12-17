@@ -21,10 +21,12 @@ use Intervention\Image\Drivers\Gd\Driver;
 use App\Exports\KaryawanExport;
 use App\Exports\KaryawanTemplateExport;
 use App\Exports\BajuExport;
+use App\Exports\BpjsExport;
 use App\Exports\McuExport;
 use App\Imports\KaryawanImport;
 use App\Imports\KaryawanDataKosongImport;
 use App\Imports\BajuImport;
+use App\Imports\BpjsImport;
 use App\Imports\McuImport;
 use App\Exports\KaryawanDataKosongExport;
 use App\Models\Attendance;
@@ -417,7 +419,17 @@ class KaryawanController extends Controller
         try {
             // Normalize geographic fields to UPPERCASE before update
             $data = $this->normalizeGeographicData($request->all());
-            unset($data['profile_photo'], $data['baju_dapat'], $data['baju_ukuran'], $data['baju_qty'], $data['mcu']);
+            unset(
+                $data['profile_photo'],
+                $data['baju_dapat'],
+                $data['baju_ukuran'],
+                $data['baju_qty'],
+                $data['mcu'],
+                // Data BPJS hanya diubah lewat menu Data BPJS (ada audit + guard fitur).
+                $data['bpjs_kesehatan'],
+                $data['bpjs_ketenagakerjaan'],
+                $data['bpjs_faskes']
+            );
 
             // Jabatan turun ke non-eligible: hapus data baju lama.
             if (!$this->isBajuEligiblePosition(Position::find($request->position_id))) {
@@ -964,7 +976,7 @@ class KaryawanController extends Controller
             'tanpa_faskes'          => (clone $base)->where(fn ($q) => $q->whereNull('bpjs_faskes')->orWhere('bpjs_faskes', ''))->count(),
         ];
 
-        $query = ($incomplete ? (clone $base)->bpjsIncomplete($search, $departmentId) : clone $base)
+        $query = ($incomplete ? (clone $base)->bpjsIncomplete() : clone $base)
             ->with(['department', 'position', 'bpjsUpdater:id,name'])
             ->orderBy('employee_code');
 
@@ -1083,6 +1095,83 @@ class KaryawanController extends Controller
             'bpjs_updated_at'                    => optional($e->bpjs_updated_at)->toDateTimeString(),
             'bpjs_updated_by'                    => $e->bpjsUpdater->name ?? null,
         ];
+    }
+
+    /**
+     * Query dasar Data BPJS: karyawan aktif + filter halaman.
+     */
+    private function bpjsBaseQuery(Request $request)
+    {
+        $search = trim((string) $request->get('search', ''));
+        $departmentId = $request->get('department_id');
+
+        return Karyawans::query()
+            ->where('status', 'active')
+            ->when($search, fn ($q) => $q->where(function ($q2) use ($search) {
+                $q2->where('name', 'like', "%{$search}%")
+                    ->orWhere('employee_code', 'like', "%{$search}%")
+                    ->orWhere('nik', 'like', "%{$search}%");
+            }))
+            ->when($departmentId, fn ($q) => $q->where('department_id', $departmentId));
+    }
+
+    /**
+     * Export data BPJS sesuai filter halaman Data BPJS.
+     */
+    public function bpjsExport(Request $request)
+    {
+        $incomplete = (bool) $request->get('incomplete', 1);
+
+        $rows = ($incomplete
+                ? (clone $this->bpjsBaseQuery($request))->bpjsIncomplete()
+                : $this->bpjsBaseQuery($request))
+            ->with(['department', 'subDepartment', 'position'])
+            ->orderBy('employee_code')
+            ->get();
+
+        return Excel::download(
+            new BpjsExport($rows),
+            'Data_BPJS_' . date('Y-m-d_His') . '.xlsx'
+        );
+    }
+
+    /**
+     * Import data BPJS dari file Excel hasil export.
+     * Kolom kosong di Excel tidak mengubah data lama.
+     */
+    public function bpjsImport(Request $request)
+    {
+        $validated = $request->validate([
+            'file' => 'required|mimes:xlsx,xls|max:2048',
+        ], [
+            'file.required' => 'File Excel harus dipilih',
+            'file.mimes' => 'File harus berformat Excel (.xlsx atau .xls)',
+            'file.max' => 'Ukuran file maksimal 2MB',
+        ]);
+
+        try {
+            $import = new BpjsImport();
+            Excel::import($import, $validated['file']);
+        } catch (\Throwable $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Gagal membaca file: ' . $e->getMessage(),
+            ], 422);
+        }
+
+        if ($import->errors !== []) {
+            return response()->json([
+                'success' => false,
+                'message' => "Import selesai: {$import->updated} berhasil, " . count($import->errors) . ' gagal.',
+                'updated' => $import->updated,
+                'errors' => $import->errors,
+            ], 422);
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => "Data BPJS berhasil diimport ({$import->updated} karyawan).",
+        ]);
     }
 
     /**

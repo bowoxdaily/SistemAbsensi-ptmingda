@@ -93,6 +93,7 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/admin/department/export', [DepartmentController::class, 'export'])->name('admin.department.export');
         Route::get('/admin/sub-departments', [SubDepartmentController::class, 'index'])->name('admin.sub-departments.index');
         Route::post('/admin/karyawan/import', [KaryawanController::class, 'import'])->name('admin.karyawan.import');
+        Route::post('/admin/karyawan/bpjs/import', [KaryawanController::class, 'bpjsImport'])->name('admin.karyawan.bpjs.import')->middleware('feature:bpjs');
         Route::post('/admin/karyawan/baju/import', [KaryawanController::class, 'bajuImport'])->name('admin.karyawan.baju.import')->middleware('feature:baju');
         Route::post('/admin/karyawan/mcu/import', [KaryawanController::class, 'mcuImport'])->name('admin.karyawan.mcu.import')->middleware('feature:mcu');
         Route::post('/admin/karyawan/import-data-kosong', [KaryawanController::class, 'importDataKosong'])->name('admin.karyawan.import-data-kosong');
@@ -183,6 +184,7 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/admin/karyawan/bpjs', [KaryawanController::class, 'bpjsPage'])->name('admin.karyawan.bpjs')->middleware('feature:bpjs');
         Route::get('/admin/karyawan/baju', [KaryawanController::class, 'bajuPage'])->name('admin.karyawan.baju')->middleware('feature:baju');
         Route::get('/admin/karyawan/mcu', [KaryawanController::class, 'mcuPage'])->name('admin.karyawan.mcu')->middleware('feature:mcu');
+        Route::get('/admin/karyawan/bpjs/export', [KaryawanController::class, 'bpjsExport'])->name('admin.karyawan.bpjs.export')->middleware('feature:bpjs');
         Route::get('/admin/karyawan/baju/export', [KaryawanController::class, 'bajuExport'])->name('admin.karyawan.baju.export')->middleware('feature:baju');
         Route::get('/admin/karyawan/mcu/export', [KaryawanController::class, 'mcuExport'])->name('admin.karyawan.mcu.export')->middleware('feature:mcu');
 
