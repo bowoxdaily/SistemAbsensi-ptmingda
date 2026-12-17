@@ -18,6 +18,7 @@
     .stat-card.missing-card   { border-color: #dc3545; }
     .stat-card.kesehatan-card { border-color: #ffc107; }
     .stat-card.naker-card     { border-color: #fd7e14; }
+    .stat-card.faskes-card    { border-color: #6f42c1; }
 
     .stat-card .stat-number { font-size: 1.9rem; font-weight: 700; line-height: 1; }
     .stat-card .stat-label  { font-size: 0.78rem; text-transform: uppercase; letter-spacing: .05em; }
@@ -53,7 +54,7 @@
 
     <!-- Stat Cards -->
     <div class="row g-3 mb-3">
-        <div class="col-6 col-md-3">
+        <div class="col-6 col-md">
             <div class="card stat-card total-card h-100" onclick="setFilter('all')">
                 <div class="card-body">
                     <div class="stat-number" id="sumTotal">0</div>
@@ -61,7 +62,7 @@
                 </div>
             </div>
         </div>
-        <div class="col-6 col-md-3">
+        <div class="col-6 col-md">
             <div class="card stat-card missing-card h-100" onclick="setFilter('incomplete')">
                 <div class="card-body">
                     <div class="stat-number" id="sumMissing">0</div>
@@ -69,7 +70,7 @@
                 </div>
             </div>
         </div>
-        <div class="col-6 col-md-3">
+        <div class="col-6 col-md">
             <div class="card stat-card kesehatan-card h-100" onclick="setFilter('incomplete')">
                 <div class="card-body">
                     <div class="stat-number" id="sumKesehatan">0</div>
@@ -77,11 +78,19 @@
                 </div>
             </div>
         </div>
-        <div class="col-6 col-md-3">
+        <div class="col-6 col-md">
             <div class="card stat-card naker-card h-100" onclick="setFilter('incomplete')">
                 <div class="card-body">
                     <div class="stat-number" id="sumNaker">0</div>
                     <div class="stat-label text-muted">Tanpa BPJS Naker</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-md">
+            <div class="card stat-card faskes-card h-100" onclick="setFilter('incomplete')">
+                <div class="card-body">
+                    <div class="stat-number" id="sumFaskes">0</div>
+                    <div class="stat-label text-muted">Tanpa Faskes 1</div>
                 </div>
             </div>
         </div>
@@ -91,27 +100,33 @@
     <div class="card mb-3">
         <div class="card-body">
             <div class="row g-3 align-items-end">
-                <div class="col-12 col-md-4">
+                <div class="col-12 col-md-3">
                     <label class="form-label small mb-1">Cari</label>
                     <div class="input-group input-group-sm">
                         <span class="input-group-text"><i class='bx bx-search'></i></span>
                         <input type="text" class="form-control" id="searchInput" placeholder="Nama / Kode / NIK...">
                     </div>
                 </div>
-                <div class="col-6 col-md-3">
+                <div class="col-6 col-md-2">
                     <label class="form-label small mb-1">Departemen</label>
                     <select class="form-select form-select-sm" id="filterDept">
                         <option value="">Semua Dept.</option>
                     </select>
                 </div>
                 <div class="col-6 col-md-3">
+                    <label class="form-label small mb-1">Faskes 1</label>
+                    <select class="form-select form-select-sm" id="filterFaskes" onchange="loadData(1)">
+                        <option value="">Semua Faskes</option>
+                    </select>
+                </div>
+                <div class="col-6 col-md-2">
                     <label class="form-label small mb-1">Status Data</label>
                     <select class="form-select form-select-sm" id="filterStatus" onchange="loadData(1)">
                         <option value="incomplete">Hanya belum lengkap</option>
                         <option value="all">Semua karyawan aktif</option>
                     </select>
                 </div>
-                <div class="col-12 col-md-2">
+                <div class="col-6 col-md-2">
                     <button class="btn btn-primary btn-sm w-100" onclick="loadData(1)">
                         <i class='bx bx-filter-alt me-1'></i> Filter
                     </button>
@@ -302,7 +317,18 @@ function renderSummary(s) {
     $('#sumMissing').text(s.belum_lengkap ?? 0);
     $('#sumKesehatan').text(s.tanpa_kesehatan ?? 0);
     $('#sumNaker').text(s.tanpa_ketenagakerjaan ?? 0);
+    $('#sumFaskes').text(s.tanpa_faskes ?? 0);
     $('#totalLabel').text(`Total: ${s.total ?? 0}`);
+    renderFaskesOptions(s.faskes_distribution || []);
+}
+
+function renderFaskesOptions(items) {
+    const cur = $('#filterFaskes').val();
+    const opts = items.map(i =>
+        `<option value="${esc(i.nama)}">${esc(i.nama)} (${i.total ?? 0})</option>`
+    ).join('');
+    $('#filterFaskes').html('<option value="">Semua Faskes</option>' + opts);
+    if (cur) $('#filterFaskes').val(cur);
 }
 
 function renderActiveBadges() {
@@ -310,8 +336,8 @@ function renderActiveBadges() {
     const kw = $('#searchInput').val().trim();
     if (kw) chips.push(`<span class="badge bg-label-secondary">Cari: ${esc(kw)}</span>`);
     if ($('#filterDept').val()) chips.push(`<span class="badge bg-label-secondary">${esc($('#filterDept option:selected').text())}</span>`);
+    if ($('#filterFaskes').val()) chips.push(`<span class="badge bg-label-primary">${esc($('#filterFaskes').val())}</span>`);
     if ($('#filterStatus').val() === 'incomplete') chips.push('<span class="badge bg-label-danger">Hanya belum lengkap</span>');
-    chips.push(`<span class="badge bg-label-warning">Tanpa faskes: ${lastSummary.tanpa_faskes ?? 0}</span>`);
     $('#activeBadges').html(chips.join(' '));
 }
 
@@ -323,6 +349,7 @@ function setFilter(mode) {
 function resetFilter() {
     $('#searchInput').val('');
     $('#filterDept').val('');
+    $('#filterFaskes').val('');
     $('#filterStatus').val('incomplete');
     loadData(1);
 }
@@ -343,6 +370,7 @@ function loadData(page) {
     const params = {
         search: $('#searchInput').val().trim(),
         department_id: $('#filterDept').val(),
+        faskes: $('#filterFaskes').val() || '',
         incomplete: $('#filterStatus').val() === 'incomplete' ? 1 : 0,
         per_page: $('#perPageSelect').val()
     };

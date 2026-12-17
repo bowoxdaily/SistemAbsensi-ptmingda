@@ -958,6 +958,7 @@ class KaryawanController extends Controller
         $search       = trim((string) $request->get('search', ''));
         $departmentId = $request->get('department_id');
         $incomplete   = (bool) $request->get('incomplete', 1);
+        $faskes       = trim((string) $request->get('faskes', ''));
 
         $base = Karyawans::query()
             ->when($search, fn ($q) => $q->where(function ($q2) use ($search) {
@@ -968,12 +969,24 @@ class KaryawanController extends Controller
             ->when($departmentId, fn ($q) => $q->where('department_id', $departmentId))
             ->where('status', 'active');
 
+        // Distribusi faskes dihitung sebelum filter faskes agar opsi dropdown tidak menyusut.
+        $faskesDistribution = (clone $base)
+            ->whereNotNull('bpjs_faskes')->where('bpjs_faskes', '<>', '')
+            ->selectRaw('bpjs_faskes, count(*) as total')
+            ->groupBy('bpjs_faskes')->orderByDesc('total')
+            ->get()->map(fn ($r) => ['nama' => $r->bpjs_faskes, 'total' => (int) $r->total])->values();
+
+        if ($faskes !== '') {
+            $base->where('bpjs_faskes', $faskes);
+        }
+
         $summary = [
             'total'                 => (clone $base)->count(),
             'belum_lengkap'         => (clone $base)->bpjsIncomplete()->count(),
             'tanpa_kesehatan'       => (clone $base)->where(fn ($q) => $q->whereNull('bpjs_kesehatan')->orWhere('bpjs_kesehatan', ''))->count(),
             'tanpa_ketenagakerjaan' => (clone $base)->where(fn ($q) => $q->whereNull('bpjs_ketenagakerjaan')->orWhere('bpjs_ketenagakerjaan', ''))->count(),
             'tanpa_faskes'          => (clone $base)->where(fn ($q) => $q->whereNull('bpjs_faskes')->orWhere('bpjs_faskes', ''))->count(),
+            'faskes_distribution'   => $faskesDistribution,
         ];
 
         $query = ($incomplete ? (clone $base)->bpjsIncomplete() : clone $base)
