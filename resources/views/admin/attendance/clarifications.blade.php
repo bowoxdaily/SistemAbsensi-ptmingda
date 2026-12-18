@@ -278,7 +278,7 @@ $(document).ready(function () {
             html += '</div></div>';
             $('#reviewContent').html(html);
 
-            if (d.status === 'pending') {
+            if (d.status === 'pending' && {{ Auth::user()->role !== 'viewer' ? 'true' : 'false' }}) {
                 $('#reviewFooter').html(`
                     <button class="btn btn-danger btn-open-reject me-auto"><i class='bx bx-x-circle'></i> Tolak</button>
                     <button class="btn btn-secondary" data-bs-dismiss="modal">Tutup</button>

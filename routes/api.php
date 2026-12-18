@@ -225,12 +225,16 @@ Route::middleware('auth:sanctum')->prefix('mobile/v1')->group(function () {
 });
 
 // Attendance Edit Requests – submit & read (admin & manager)
-Route::middleware(['web', 'auth', 'admin'])->prefix('admin/attendance-edit-requests')->group(function () {
+Route::middleware(['web', 'auth', 'viewer'])->prefix('admin/attendance-edit-requests')->group(function () {
     Route::get('/', [AttendanceEditRequestController::class, 'list']);
-    Route::get('/export', [AttendanceEditRequestController::class, 'export']);
     Route::get('/pending-count', [AttendanceEditRequestController::class, 'pendingCount']);
     Route::get('/stats', [AttendanceEditRequestController::class, 'stats']);
     Route::get('/{id}/detail', [AttendanceEditRequestController::class, 'detail']);
+});
+
+// Attendance Edit Requests – submit & export (admin & manager, bukan viewer)
+Route::middleware(['web', 'auth', 'admin'])->prefix('admin/attendance-edit-requests')->group(function () {
+    Route::get('/export', [AttendanceEditRequestController::class, 'export']);
     Route::post('/', [AttendanceEditRequestController::class, 'store']);
 });
 
@@ -588,11 +592,14 @@ Route::middleware(['web', 'auth'])->prefix('employee/attendance/clarifications')
 });
 
 // ─── Attendance Clarification – Admin ────────────────────────────────────────
-Route::middleware(['web', 'auth', 'admin'])->prefix('admin/attendance/clarifications')->group(function () {
+Route::middleware(['web', 'auth', 'viewer'])->prefix('admin/attendance/clarifications')->group(function () {
     Route::get('/', [\App\Http\Controllers\Admin\AttendanceClarificationController::class, 'list']);
     Route::get('/stats', [\App\Http\Controllers\Admin\AttendanceClarificationController::class, 'stats']);
     Route::get('/pending-count', [\App\Http\Controllers\Admin\AttendanceClarificationController::class, 'pendingCount']);
     Route::get('/{id}', [\App\Http\Controllers\Admin\AttendanceClarificationController::class, 'detail']);
+});
+
+Route::middleware(['web', 'auth', 'admin'])->prefix('admin/attendance/clarifications')->group(function () {
     Route::post('/{id}/approve', [\App\Http\Controllers\Admin\AttendanceClarificationController::class, 'approve']);
     Route::post('/{id}/reject', [\App\Http\Controllers\Admin\AttendanceClarificationController::class, 'reject']);
 });

@@ -102,12 +102,6 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/admin/karyawan/export-data-kosong', [KaryawanController::class, 'exportDataKosong'])->name('admin.karyawan.export-data-kosong');
         Route::get('/admin/positions', [PositionController::class, 'dashboard'])->name('admin.positions.index');
 
-        // Attendance Edit Requests (admin submit, manager approve)
-        Route::get('/admin/attendance/edit-requests', [AttendanceEditRequestController::class, 'index'])->name('admin.attendance.edit-requests');
-
-        // Attendance Clarifications (employee submit scan → admin approve directly)
-        Route::get('/admin/attendance/clarifications', [\App\Http\Controllers\Admin\AttendanceClarificationController::class, 'index'])->name('admin.attendance.clarifications');
-
 
         // Attendance Write Routes (admin/manager only)
         Route::get('/admin/attendance/face-detection', [AttendanceController::class, 'faceDetection'])->name('admin.attendance.face-detection');
@@ -202,6 +196,10 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/admin/overtime/export/{exportFile}/download', [OvertimeController::class, 'exportDownload'])->name('admin.overtime.export.download');
         Route::get('/admin/attendance/report', [AttendanceController::class, 'report'])->name('admin.attendance.report');
         Route::get('/admin/attendance/export', [AttendanceController::class, 'export'])->name('admin.attendance.export');
+
+        // Attendance Edit Requests & Clarifications (read-only untuk manager/viewer)
+        Route::get('/admin/attendance/edit-requests', [AttendanceEditRequestController::class, 'index'])->name('admin.attendance.edit-requests');
+        Route::get('/admin/attendance/clarifications', [\App\Http\Controllers\Admin\AttendanceClarificationController::class, 'index'])->name('admin.attendance.clarifications');
 
         // Rekapitulasi (View + Export)
         Route::get('/admin/rekapitulasi', [\App\Http\Controllers\Admin\RekapitulasiController::class, 'index'])->name('admin.rekapitulasi.index');

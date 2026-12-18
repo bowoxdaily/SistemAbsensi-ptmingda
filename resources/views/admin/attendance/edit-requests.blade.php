@@ -10,7 +10,7 @@
             </h4>
         </div>
 
-        @if(in_array(Auth::user()->role, ['admin', 'superadmin']))
+        @if(in_array(Auth::user()->role, ['admin', 'superadmin', 'manager', 'viewer']))
         <!-- Navigation Tabs -->
         <ul class="nav nav-pills flex-column flex-md-row mb-4">
             <li class="nav-item">
@@ -125,9 +125,11 @@
                         <option value="alpha">Alpha</option>
                         <option value="dinas_luar">Dinas Luar</option>
                     </select>
+                    @if(Auth::user()->role !== 'viewer')
                     <button type="button" class="btn btn-sm btn-success" id="btnExport">
                         <i class='bx bx-download'></i> Export CSV
                     </button>
+                    @endif
                     <button type="button" class="btn btn-sm btn-outline-secondary" id="btnRefresh">
                         <i class='bx bx-refresh'></i>
                     </button>

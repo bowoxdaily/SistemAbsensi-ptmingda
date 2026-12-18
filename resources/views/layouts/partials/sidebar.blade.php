@@ -409,6 +409,14 @@
                 </a>
             </li>
 
+            <!-- Request Edit & Klarifikasi (read-only) -->
+            <li class="menu-item {{ request()->routeIs('admin.attendance.edit-requests', 'admin.attendance.clarifications') ? 'active' : '' }}">
+                <a href="{{ route('admin.attendance.edit-requests') }}" class="menu-link">
+                    <i class="menu-icon tf-icons bx bx-list-check"></i>
+                    <div data-i18n="Edit & Clarification">Request Edit & Klarifikasi</div>
+                </a>
+            </li>
+
             <!-- Rekapitulasi Absensi -->
             <li class="menu-item {{ request()->routeIs('admin.rekapitulasi.index', 'admin.rekapitulasi.show', 'admin.rekapitulasi.export', 'admin.rekapitulasi.pdf') ? 'active' : '' }}">
                 <a href="{{ route('admin.rekapitulasi.index') }}" class="menu-link">

@@ -24,21 +24,29 @@ class AttendanceClarificationController extends Controller
         }
     }
 
+    /** Read-only access: admin, superadmin, manager, viewer (manajer/viewer hanya baca) */
+    private function ensureReadAccess(Request $request)
+    {
+        if (!in_array(Auth::user()->role, ['admin', 'superadmin', 'manager', 'viewer'])) {
+            abort(response()->json(['success' => false, 'message' => 'Akses ditolak.'], 403));
+        }
+    }
+
     public function index(Request $request)
     {
-        $this->ensureAdminAccess($request);
+        $this->ensureReadAccess($request);
         return view('admin.attendance.clarifications');
     }
 
     public function pendingCount(Request $request)
     {
-        $this->ensureAdminAccess($request);
+        $this->ensureReadAccess($request);
         return response()->json(['count' => AttendanceClarification::where('status', 'pending')->count()]);
     }
 
     public function stats(Request $request)
     {
-        $this->ensureAdminAccess($request);
+        $this->ensureReadAccess($request);
         return response()->json(['success' => true, 'data' => [
             'pending'  => AttendanceClarification::where('status', 'pending')->count(),
             'approved' => AttendanceClarification::where('status', 'approved')->count(),
@@ -48,7 +56,7 @@ class AttendanceClarificationController extends Controller
 
     public function list(Request $request)
     {
-        $this->ensureAdminAccess($request);
+        $this->ensureReadAccess($request);
         $query = AttendanceClarification::with([
             'employee.department', 'employee.subDepartment', 'attendance', 'reviewer',
         ]);
@@ -85,7 +93,7 @@ class AttendanceClarificationController extends Controller
 
     public function detail(Request $request, $id)
     {
-        $this->ensureAdminAccess($request);
+        $this->ensureReadAccess($request);
         $item = AttendanceClarification::with([
             'employee.department', 'employee.subDepartment', 'attendance', 'reviewer',
         ])->findOrFail($id);
